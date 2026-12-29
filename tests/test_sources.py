@@ -38,3 +38,36 @@ def test_unsplash_and_open_images(tmp_path, monkeypatch):
     o = list(sources.open_images(raw, 10, 256, 0, "train"))
     assert [r.id for r in o] == ["oi_a1"]  # BY-SA and rotated rows dropped
     assert o[0].licence == "CC BY 2.0" and "Ann" in o[0].attribution
+
+
+def test_unsplash_refused_falls_back_to_open_images(tmp_path, monkeypatch, capsys):
+    """If unsplash.com refuses the download, the run goes on with extra Open Images photos."""
+    calls = {}
+
+    def refuse(url, dest, timeout=60):
+        raise ConnectionError("403 Forbidden")
+
+    def fake_oi(raw_dir, n, long_side, seed, split="train"):
+        calls["n"] = n
+        return iter([sources.PhotoRecord(f"oi_{i}", "x", "open_images", "CC BY 2.0", "a") for i in range(n)])
+
+    monkeypatch.setattr(sources, "_download", refuse)
+    monkeypatch.setattr(sources, "open_images", fake_oi)
+    cfg = {"sources": {"synthetic": {"enabled": False}, "local_folder": {"enabled": False},
+                       "unsplash_lite": {"enabled": True, "max_images": 5},
+                       "open_images": {"enabled": True, "max_images": 3}},
+           "dataset": {"seed": 0, "photo_long_side": 256}}
+    out = sources.collect(cfg, tmp_path)
+    assert calls["n"] == 8 and len(out) == 8
+    assert "unsplash.com/data/lite/latest" in capsys.readouterr().out
+
+
+def test_unsplash_manual_zip_path(tmp_path, monkeypatch):
+    zp = tmp_path / "my-download.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        z.writestr("photos.tsv000", "photo_id\tphoto_url\tphoto_image_url\tphotographer_username\n"
+                   "zz\thttps://unsplash.com/photos/zz\thttps://images.unsplash.com/zz\tjo\n")
+    monkeypatch.setattr(sources, "_download", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no download")))
+    monkeypatch.setattr(sources, "_fetch_image", _fake_fetch)
+    recs = list(sources.unsplash_lite(tmp_path / "raw", 5, 256, 0, zip_path=str(zp)))
+    assert [r.id for r in recs] == ["unsplash_zz"]

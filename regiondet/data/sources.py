@@ -76,9 +76,32 @@ def _fetch_image(url: str, dest: Path, long_side: int) -> bool:
         return False
 
 
-def unsplash_lite(raw_dir: Path, max_images: int, long_side: int, seed: int) -> Iterator[PhotoRecord]:
+UNSPLASH_MANUAL_STEPS = """
+Unsplash Lite could not be downloaded automatically ({err}).
+The site sometimes refuses downloads that don't come from a web browser. To use it:
+  1. Open https://unsplash.com/data/lite/latest in your web browser (no sign-up needed for Lite).
+     It downloads a zip of about 700 MB.
+  2. Move that zip to:  {dest}
+     (or keep it anywhere and run with  --set sources.unsplash_lite.zip_path="C:/path/to/the.zip")
+  3. Run the same command again.
+Carrying on without Unsplash photos for now.
+"""
+
+
+def unsplash_lite(raw_dir: Path, max_images: int, long_side: int, seed: int,
+                  zip_path: str | None = None) -> Iterator[PhotoRecord]:
     root = raw_dir / "unsplash_lite"
-    zpath = _download(UNSPLASH_LITE_URL, root / "unsplash-research-dataset-lite-latest.zip", timeout=300)
+    default_zip = root / "unsplash-research-dataset-lite-latest.zip"
+    if zip_path:
+        zpath = Path(zip_path)
+        if not zpath.exists():
+            raise FileNotFoundError(f"sources.unsplash_lite.zip_path not found: {zpath}")
+    else:
+        zpath = _download(UNSPLASH_LITE_URL, default_zip, timeout=300)
+    if not zipfile.is_zipfile(zpath):
+        if zpath == default_zip:
+            zpath.unlink(missing_ok=True)  # e.g. a web page saved instead of the zip
+        raise ValueError(f"{zpath.name} is not a zip file")
     with zipfile.ZipFile(zpath) as z:
         name = next(n for n in z.namelist() if Path(n).name.startswith("photos.tsv")
                     or Path(n).name.startswith("photos.csv"))
@@ -89,13 +112,16 @@ def unsplash_lite(raw_dir: Path, max_images: int, long_side: int, seed: int) -> 
     csv.field_size_limit(10**7)
     rows = list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
     random.Random(seed).shuffle(rows)
-    got = 0
+    got = tried = 0
     for row in tqdm(rows, desc="unsplash_lite", total=min(len(rows), max_images)):
         if got >= max_images:
             break
+        if tried >= 50 and got == 0:
+            raise ConnectionError("the first 50 Unsplash image downloads all failed")
         pid = row["photo_id"]
         dest = root / "images" / f"{pid}.jpg"
         url = row["photo_image_url"] + f"?w={long_side}&q=90&fm=jpg"
+        tried += 1
         if dest.exists() or _fetch_image(url, dest, long_side):
             got += 1
             who = " ".join(x for x in [row.get("photographer_first_name", ""),
@@ -118,10 +144,13 @@ def open_images(raw_dir: Path, max_images: int, long_side: int, seed: int, split
             if lic.endswith(CC_BY_2):  # CC BY 2.0 only - no BY-SA, BY-NC, BY-ND
                 rows.append(row)
     random.Random(seed).shuffle(rows)
-    got = 0
+    got = tried = 0
     for row in tqdm(rows, desc="open_images", total=min(len(rows), max_images)):
         if got >= max_images:
             break
+        if tried >= 50 and got == 0:
+            raise ConnectionError("the first 50 Open Images downloads all failed")
+        tried += 1
         iid = row["ImageID"]
         dest = root / "images" / f"{iid}.jpg"
         url = row.get("Thumbnail300KURL") or row["OriginalURL"]
@@ -185,9 +214,29 @@ def collect(cfg: dict, raw_dir: Path) -> list[PhotoRecord]:
         out += list(synthetic(raw_dir, int(scfg["synthetic"]["max_images"]), int(scfg["synthetic"].get("size", 256)), seed))
     if scfg["local_folder"]["enabled"]:
         out += list(local_folder(scfg["local_folder"]["path"], int(scfg["local_folder"]["max_images"]), long_side, raw_dir))
+    shortfall = 0
     if scfg["unsplash_lite"]["enabled"]:
-        out += list(unsplash_lite(raw_dir, int(scfg["unsplash_lite"]["max_images"]), long_side, seed))
+        u = scfg["unsplash_lite"]
+        want = int(u["max_images"])
+        got: list[PhotoRecord] = []
+        try:
+            for rec in unsplash_lite(raw_dir, want, long_side, seed, u.get("zip_path")):
+                got.append(rec)
+        except Exception as e:  # network refusal, bad zip, ...
+            print(UNSPLASH_MANUAL_STEPS.format(err=f"{type(e).__name__}: {e}",
+                                               dest=raw_dir / "unsplash_lite" / "unsplash-research-dataset-lite-latest.zip"))
+        out += got
+        shortfall = max(0, want - len(got))
     if scfg["open_images"]["enabled"]:
         oi = scfg["open_images"]
-        out += list(open_images(raw_dir, int(oi["max_images"]), long_side, seed, oi.get("split", "train")))
+        n = int(oi["max_images"])
+        if shortfall and oi.get("make_up_shortfall", True):
+            print(f"Taking {shortfall} extra Open Images photos to make up for the missing Unsplash ones.")
+            n += shortfall
+        try:
+            out += list(open_images(raw_dir, n, long_side, seed, oi.get("split", "train")))
+        except Exception as e:
+            print(f"Open Images could not be downloaded ({type(e).__name__}: {e}). "
+                  "Check your internet connection and run again.")
+    print(f"photos collected: {len(out)} " + str({s: sum(r.source == s for r in out) for s in sorted({r.source for r in out})}))
     return out

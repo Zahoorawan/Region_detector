@@ -11,8 +11,10 @@ paths:
 image_size: 512                # model input (long side, padded to a square)
 
 sources:
-  unsplash_lite: {enabled: true, max_images: 3000}       # Unsplash Lite terms: no redistribution
-  open_images: {enabled: true, max_images: 3000, split: train}   # CC BY 2.0 rows only
+  # Unsplash Lite terms: no redistribution. zip_path: use a zip you downloaded in your browser.
+  unsplash_lite: {enabled: true, max_images: 3000, zip_path: null}
+  # CC BY 2.0 rows only. make_up_shortfall: take extra photos here if Unsplash fails.
+  open_images: {enabled: true, max_images: 3000, split: train, make_up_shortfall: true}
   local_folder: {enabled: false, path: "", max_images: 5000}     # your own photos
   synthetic: {enabled: false, max_images: 0, size: 256}          # offline tests only
 

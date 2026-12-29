@@ -45,12 +45,16 @@ Written while building, so the full method is on record (Dec 29, 2026).
     1.6 GB. So small GPUs get the second setting, with gradient accumulation to keep an effective
     batch of 8, and a fully frozen backbone runs without storing activations. Pascal GPUs have no
     native bfloat16, so they use float16 with loss scaling.
-16. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
+16. **Download fallback** (Dec 29). unsplash.com refused the automatic download on Zahan's PC
+    (HTTP 403). The code does not pretend to be a browser to get round that; it prints steps to
+    download the zip in a browser, and meanwhile takes the same number of extra Open Images photos
+    so the run still has enough data.
+17. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
     ID photos are sensitive.
 
 ## Checks run here (CPU, Dec 29, 2026)
 
-* 16 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
+* 18 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
   changed pixel; ID numbers never match the CNIC pattern; SPECIMEN is on every card; source parsers
   keep only CC BY 2.0 rows; model shapes; metric values; build -> train -> eval -> predict -> API -> demo.
 * The real `facebook/dinov2-base` loads and trains one step at 512 px (88.3M parameters, 15.9M trained).
