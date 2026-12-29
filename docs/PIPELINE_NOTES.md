@@ -39,12 +39,18 @@ Written while building, so the full method is on record (Dec 29, 2026).
 14. **Evaluation** (`eval/`). Per-image pixel F1/IoU, image AUC/accuracy, false alarms on clean
     photos, then again after JPEG 90/70/50, resizing and chat-app compression. Every report is saved
     with the date and model settings.
-15. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
+15. **Small-GPU settings** (`configs/lowmem.yaml`, Dec 29). Zahan's laptop has a 4 GB Quadro
+    P2000. Measured here on CPU in float32 (a rough guide only): one training step at 512 px,
+    batch 8, 2 trained blocks peaked at about 4.0 GB; at 384 px, batch 2, 1 trained block about
+    1.6 GB. So small GPUs get the second setting, with gradient accumulation to keep an effective
+    batch of 8, and a fully frozen backbone runs without storing activations. Pascal GPUs have no
+    native bfloat16, so they use float16 with loss scaling.
+16. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
     ID photos are sensitive.
 
 ## Checks run here (CPU, Dec 29, 2026)
 
-* 15 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
+* 16 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
   changed pixel; ID numbers never match the CNIC pattern; SPECIMEN is on every card; source parsers
   keep only CC BY 2.0 rows; model shapes; metric values; build -> train -> eval -> predict -> API -> demo.
 * The real `facebook/dinov2-base` loads and trains one step at 512 px (88.3M parameters, 15.9M trained).

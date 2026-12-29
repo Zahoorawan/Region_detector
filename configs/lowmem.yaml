@@ -1,0 +1,10 @@
+# Settings for small GPUs (about 4-6 GB, e.g. Quadro P2000 4 GB). run_all.py adds this
+# automatically when it finds a GPU with less than 6 GB, or when you pass --lowmem.
+#   * smaller model input (384 px) and backbone input (392 px = 28 x 14)
+#   * only the last DINOv2 block is fine-tuned
+#   * batch of 2 with 4-step gradient accumulation = same effective batch of 8
+#   * OpenCV inpainting instead of SDXL: SDXL needs far more than 4 GB of GPU memory
+image_size: 384
+model: {backbone_size: 392, train_blocks: 1}
+train: {batch_size: 2, val_batch_size: 4, grad_accum: 4, num_workers: 2}
+ai_inpaint: {backend: opencv}

@@ -1,13 +1,15 @@
 # Never commit downloaded photos: Unsplash Lite terms forbid redistributing them.
-data/
-data_smoke/
-checkpoints/
-checkpoints_smoke/
-results_smoke/
-predictions/
-fonts/*.ttf
-.venv/
-venv/
+# Rules start with / so they only match folders at the top of the project
+# (a plain "data/" would also hide the regiondet/data/ code package).
+/data/
+/data_smoke/
+/checkpoints/
+/checkpoints_smoke/
+/results_smoke/
+/predictions/
+/fonts/*.ttf
+/.venv/
+/venv/
 __pycache__/
 *.pyc
 .pytest_cache/

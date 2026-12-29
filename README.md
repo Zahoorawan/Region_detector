@@ -27,7 +27,11 @@ run.bat --mode quick
 * `--no-ai` swaps SDXL for OpenCV inpainting: no 7 GB model download and much faster, but the
   dataset then has no real AI edits. The time each step took is printed when it ends.
 * Open the demo afterwards: `run.bat --mode quick --steps app` then go to http://127.0.0.1:7860
-* Out of GPU memory? add `--set train.batch_size=4` (or 2).
+* **Small GPU (under 6 GB, like a Quadro P2000 with 4 GB):** `run_all.py` turns on
+  `configs/lowmem.yaml` by itself and says so: 384 px input, only the last DINOv2 block trained,
+  batches of 2 with 4-step gradient accumulation, float16 mixed precision, and OpenCV inpainting,
+  because SDXL needs far more than 4 GB. `--lowmem` forces it on, `--no-lowmem` turns it off.
+* Still out of GPU memory? add `--set train.batch_size=1 --set train.grad_accum=8`.
 
 Manual setup, if you prefer:
 
@@ -73,8 +77,8 @@ photo ──┬─► DINOv2 backbone (what is in the picture) ─────�
 | `regiondet/infer/` | Predict one photo, draw the heatmap | `python -m regiondet.infer.predict photo.jpg` |
 | `regiondet/api/` | FastAPI server, photos processed in memory only | `uvicorn regiondet.api.server:app` |
 | `regiondet/app/` | Gradio demo | `python -m regiondet.app.gradio_app` |
-| `configs/` | `default.yaml` (full), `quick.yaml`, `smoke.yaml` | `--set key=value` overrides any value |
-| `tests/` | 15 tests, offline, CPU | `python -m pytest -q tests` |
+| `configs/` | `default.yaml` (full), `quick.yaml`, `smoke.yaml`, `lowmem.yaml` (small GPUs) | `--set key=value` overrides any value |
+| `tests/` | 16 tests, offline, CPU | `python -m pytest -q tests` |
 | `docs/PIPELINE_NOTES.md` | Every pipeline step and why | |
 
 ## Datasets made

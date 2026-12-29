@@ -46,3 +46,23 @@ def set_by_dots(cfg: dict, key: str, value: Any) -> None:
     for part in parts[:-1]:
         node = node.setdefault(part, {})
     node[parts[-1]] = yaml.safe_load(str(value))
+
+
+def amp_dtype_for(device: str):
+    """Mixed precision type: bfloat16 on GPUs with native support (RTX 30xx and newer),
+    float16 on older ones (e.g. Pascal Quadro P2000), None on CPU."""
+    import torch
+    if not device.startswith("cuda") or not torch.cuda.is_available():
+        return None
+    major, _ = torch.cuda.get_device_capability()
+    return torch.bfloat16 if major >= 8 else torch.float16
+
+
+def gpu_memory_gb() -> float | None:
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return torch.cuda.get_device_properties(0).total_memory / 2**30
+    except Exception:  # pragma: no cover
+        pass
+    return None

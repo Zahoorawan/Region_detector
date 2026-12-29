@@ -7,6 +7,8 @@
 Options:
   --steps check,fonts,photos,cards,train,eval,app   run only some steps (default: all but app)
   --no-ai          use OpenCV inpainting instead of SDXL (no diffusers download, much faster)
+  --lowmem         small-GPU settings (configs/lowmem.yaml); turned on by itself for GPUs under 6 GB
+  --no-lowmem      never turn the small-GPU settings on by itself
   --set key=value  any config override, e.g. --set train.batch_size=4
 """
 from __future__ import annotations
@@ -33,12 +35,21 @@ def main():
     ap.add_argument("--mode", choices=list(CONFIGS), default="quick")
     ap.add_argument("--steps", default=",".join(ALL_STEPS))
     ap.add_argument("--no-ai", action="store_true")
+    ap.add_argument("--lowmem", action="store_true")
+    ap.add_argument("--no-lowmem", action="store_true")
     ap.add_argument("--set", action="append", default=[])
     a = ap.parse_args()
 
-    from regiondet.utils.config import load_config, resolve, set_by_dots
+    from regiondet.utils.config import _merge, gpu_memory_gb, load_config, resolve, set_by_dots
 
     cfg = load_config(ROOT / CONFIGS[a.mode])
+    gb = gpu_memory_gb()
+    if a.mode != "smoke" and (a.lowmem or (gb is not None and gb < 6 and not a.no_lowmem)):
+        import yaml
+        with open(ROOT / "configs" / "lowmem.yaml", encoding="utf-8") as f:
+            cfg = _merge(cfg, yaml.safe_load(f))
+        print(f"Small-GPU settings on (configs/lowmem.yaml){f': GPU has {gb:.1f} GB' if gb else ''}. "
+              "Use --no-lowmem to turn them off.")
     if a.no_ai and cfg["ai_inpaint"]["backend"] not in ("none", "opencv"):
         cfg["ai_inpaint"]["backend"] = "opencv"
     for kv in a.set:

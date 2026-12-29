@@ -48,7 +48,11 @@ class DinoBackbone(nn.Module):
         """x: Bx3xHxW in [0, 1]. Returns (patch features BxCxhxw, cls BxC)."""
         x = F.interpolate(x, size=(self.size, self.size), mode="bilinear", align_corners=False, antialias=True)
         x = (x - self.mean) / self.std
-        out = self.model(pixel_values=x).last_hidden_state  # B x (1 + h*w) x C
+        if any(p.requires_grad for p in self.model.parameters()):
+            out = self.model(pixel_values=x).last_hidden_state  # B x (1 + h*w) x C
+        else:  # fully frozen: keep no activations for backprop (saves a lot of GPU memory)
+            with torch.no_grad():
+                out = self.model(pixel_values=x).last_hidden_state
         cls, tokens = out[:, 0], out[:, 1:]
         g = self.size // self.patch
         feats = tokens.transpose(1, 2).reshape(x.shape[0], self.dim, g, g)

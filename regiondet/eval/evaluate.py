@@ -18,7 +18,7 @@ import torch
 from ..augment.degrade import ROBUSTNESS_TESTS
 from ..data.dataset import letterbox, load_rows
 from ..model.hybrid import load_checkpoint
-from ..utils.config import load_config, resolve, set_by_dots
+from ..utils.config import amp_dtype_for, load_config, resolve, set_by_dots
 from ..utils.io import load_mask, load_rgb
 from .metrics import MetricAccumulator
 
@@ -36,7 +36,7 @@ def evaluate(cfg, checkpoint, split="test", tests=None, max_images=None, batch_s
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, ck = load_checkpoint(checkpoint, device)
     size = int(ck.get("image_size", cfg["image_size"]))
-    amp = torch.bfloat16 if device == "cuda" and torch.cuda.is_bf16_supported() else None
+    amp = amp_dtype_for(device)
     mans = [resolve(cfg["paths"][k]) / "manifest.jsonl" for k in cfg["train"].get("datasets", ["dataset", "idcards"])]
     rows = load_rows(mans, split)
     if max_images:

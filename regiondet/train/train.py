@@ -21,7 +21,7 @@ from torch.utils.data import ConcatDataset, DataLoader
 from ..data.dataset import EditDataset
 from ..eval.metrics import MetricAccumulator
 from ..model.hybrid import build_model, save_checkpoint
-from ..utils.config import load_config, resolve, set_by_dots
+from ..utils.config import amp_dtype_for, load_config, resolve, set_by_dots
 from ..utils.io import seed_everything
 from .losses import total_loss
 
@@ -85,9 +85,9 @@ def run(cfg) -> dict:
     warm = max(1, int(0.05 * steps_total))
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / max(1, steps_total)))))
-    amp_dtype = None
-    if tcfg.get("amp", True) and device.startswith("cuda"):
-        amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    amp_dtype = amp_dtype_for(device) if tcfg.get("amp", True) else None
+    if amp_dtype is not None:
+        print("mixed precision:", str(amp_dtype).replace("torch.", ""))
     scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16)
     ck_dir = resolve(cfg["paths"]["checkpoints"])
     log_path = resolve(cfg["paths"]["results"]) / "train_log.jsonl"
