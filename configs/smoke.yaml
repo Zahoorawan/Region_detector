@@ -1,0 +1,18 @@
+# Tiny offline run used by tests and `run_all.py --mode smoke`: synthetic photos, opencv
+# "AI" backend, tiny random backbone, CPU-friendly. Numbers from this mean nothing.
+paths:
+  raw: data_smoke/raw
+  dataset: data_smoke/dataset
+  idcards: data_smoke/idcards
+  checkpoints: checkpoints_smoke
+  results: results_smoke
+image_size: 128
+sources:
+  unsplash_lite: {enabled: false}
+  open_images: {enabled: false}
+  synthetic: {enabled: true, max_images: 40, size: 160}
+dataset: {photo_long_side: 256, val_fraction: 0.2, test_fraction: 0.2}
+ai_inpaint: {backend: opencv}
+idcards: {count: 24, photo_long_side: 256}
+model: {tiny_random: true, backbone_size: 126, noise_channels: [8, 16, 32, 48], decoder_dim: 32}
+train: {epochs: 2, batch_size: 4, num_workers: 0, log_every: 5, device: cpu}

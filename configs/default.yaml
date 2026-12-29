@@ -1,0 +1,92 @@
+# Default settings. Every path is relative to the project folder.
+# Override any value from the command line:  --set train.epochs=5
+
+paths:
+  raw: data/raw                # downloaded licensed photos (never upload this folder)
+  dataset: data/dataset        # edited photos + masks + manifest.jsonl
+  idcards: data/idcards        # mock ID cards + masks + manifest.jsonl
+  checkpoints: checkpoints
+  results: results
+
+image_size: 512                # model input (long side, padded to a square)
+
+sources:
+  unsplash_lite: {enabled: true, max_images: 3000}       # Unsplash Lite terms: no redistribution
+  open_images: {enabled: true, max_images: 3000, split: train}   # CC BY 2.0 rows only
+  local_folder: {enabled: false, path: "", max_images: 5000}     # your own photos
+  synthetic: {enabled: false, max_images: 0, size: 256}          # offline tests only
+
+dataset:
+  seed: 42
+  photo_long_side: 1024
+  clean_fraction: 0.5          # about half the photos stay untouched (label 0)
+  val_fraction: 0.1
+  test_fraction: 0.1
+  edit_weights:                # how often each edit is picked
+    copy_move: 1.0
+    splice: 1.0
+    text_replace: 0.7
+    object_removal: 1.0
+    ai_inpaint: 2.0            # used only when ai_inpaint.backend is not "none"
+  holdout_edits: [object_removal]   # never trained on, only in the test split (unseen-tool test)
+
+ai_inpaint:
+  # Backends: none | opencv | sdxl_inpaint | flux_fill   (diffusers backends need: pip install diffusers accelerate)
+  # LICENCE (checked Dec 29, 2026; not legal advice):
+  #   sdxl_inpaint = diffusers/stable-diffusion-xl-1.0-inpainting-0.1, CreativeML Open RAIL++-M;
+  #                  its model card says "intended for research purposes only".
+  #   flux_fill    = black-forest-labs/FLUX.1-Fill-dev, FLUX.1 [dev] Non-Commercial License.
+  # Neither is cleared for a product you sell. Choose a commercially licensed editor before selling.
+  backend: sdxl_inpaint
+  model_id: diffusers/stable-diffusion-xl-1.0-inpainting-0.1
+  commercial_use_cleared: false   # set true only after checking the editor's terms
+  size: 1024
+  steps: 25
+  guidance: 7.0
+  mask_dilate: 4
+  device: null                 # null = cuda if available
+  cpu_offload: true            # keeps GPU memory low (SDXL needs ~8 GB otherwise); set false if you have 12 GB+
+
+idcards:
+  count: 4000
+  clean_fraction: 0.5
+  locales: [en_US]             # English details from Faker; Urdu names from our own lists
+  phone_photo_prob: 0.85       # share of cards turned into phone photos (rest stay flat scans)
+  photo_long_side: 1024
+  faces_dir: null              # optional folder of portraits you have the rights to use
+  faces_licence: ""
+  backgrounds_dir: null        # optional folder of surface photos for the phone-photo look
+  fraud_weights: {field_redraw: 4, field_patch: 1, face_swap: 2, ai_face: 1}
+
+model:
+  backbone: facebook/dinov2-base   # Apache 2.0
+  backbone_size: 518           # multiple of 14
+  train_blocks: 2              # last DINOv2 blocks fine-tuned; the rest stay frozen
+  noise_channels: [32, 64, 128, 256]
+  decoder_dim: 128
+  tiny_random: false           # true = tiny random backbone, no download (tests only)
+  use_backbone: true
+  use_noise: true
+
+train:
+  datasets: [dataset, idcards]
+  device: auto
+  epochs: 15
+  batch_size: 8
+  val_batch_size: 8
+  grad_accum: 1
+  lr: 3.0e-4                   # noise branch, decoder, score head
+  backbone_lr: 1.0e-5          # fine-tuned DINOv2 blocks
+  weight_decay: 0.01
+  degrade_prob: 0.7            # real-world damage during training
+  amp: true
+  num_workers: 4
+  log_every: 50
+  seed: 0
+  max_steps: null
+  val_max_batches: null
+  loss_weights: {w_mask: 1.0, w_dice: 1.0, w_image: 0.5, pos_weight: 3.0}
+
+eval:
+  threshold: 0.5
+  robustness: [none, jpeg90, jpeg70, jpeg50, resize0.75, resize0.5, chat_app]

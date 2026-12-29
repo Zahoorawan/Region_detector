@@ -1,0 +1,48 @@
+"""Load the YAML config and resolve paths relative to the project folder."""
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
+
+
+def _merge(base: dict, extra: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (extra or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict[str, Any]:
+    """Read configs/default.yaml, then merge an optional second YAML and overrides on top."""
+    with open(DEFAULT_CONFIG, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    if path and Path(path).resolve() != DEFAULT_CONFIG:
+        with open(path, encoding="utf-8") as f:
+            cfg = _merge(cfg, yaml.safe_load(f) or {})
+    if overrides:
+        cfg = _merge(cfg, overrides)
+    return cfg
+
+
+def resolve(p: str | Path) -> Path:
+    """Paths in the config are relative to the project folder unless absolute."""
+    p = Path(p)
+    return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def set_by_dots(cfg: dict, key: str, value: Any) -> None:
+    """set_by_dots(cfg, 'train.epochs', 3) - used for --set key=value on the command line."""
+    node = cfg
+    parts = key.split(".")
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = yaml.safe_load(str(value))
