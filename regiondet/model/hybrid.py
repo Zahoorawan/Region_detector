@@ -84,12 +84,21 @@ def build_model(mcfg: dict) -> HybridDetector:
     )
 
 
-def save_checkpoint(model: HybridDetector, cfg: dict, path, extra: dict | None = None):
+def save_checkpoint(model: HybridDetector, cfg: dict, path, extra: dict | None = None, state: dict | None = None):
+    """Save weights + settings. Refuses to write non-finite (NaN/inf) weights, so a good
+    checkpoint is never replaced by a broken one. Written to a temp file first."""
     from pathlib import Path
     path = Path(path)
+    sd = model.state_dict()
+    if not all(torch.isfinite(v).all() for v in sd.values() if v.is_floating_point()):
+        print(f"NOT saving {path.name}: the weights contain NaN/inf")
+        return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"state_dict": model.state_dict(), "model_cfg": cfg["model"], "image_size": cfg["image_size"],
-                "extra": extra or {}}, path)
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save({"state_dict": sd, "model_cfg": cfg["model"], "image_size": cfg["image_size"],
+                "extra": extra or {}, **(state or {})}, tmp)
+    tmp.replace(path)
+    return True
 
 
 def load_checkpoint(path, device="cpu"):

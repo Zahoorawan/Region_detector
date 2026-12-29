@@ -50,12 +50,15 @@ def set_by_dots(cfg: dict, key: str, value: Any) -> None:
 
 def amp_dtype_for(device: str):
     """Mixed precision type: bfloat16 on GPUs with native support (RTX 30xx and newer),
-    float16 on older ones (e.g. Pascal Quadro P2000), None on CPU."""
+    float16 on Volta/Turing (tensor cores), and None = float32 on CPU and on older GPUs such as
+    Pascal (e.g. Quadro P2000), which have no fast float16 maths and where float16 led to NaN."""
     import torch
     if not device.startswith("cuda") or not torch.cuda.is_available():
         return None
     major, _ = torch.cuda.get_device_capability()
-    return torch.bfloat16 if major >= 8 else torch.float16
+    if major >= 8:
+        return torch.bfloat16
+    return torch.float16 if major >= 7 else None
 
 
 def gpu_memory_gb() -> float | None:

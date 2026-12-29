@@ -57,12 +57,28 @@ Written while building, so the full method is on record (Dec 29, 2026).
     attribution still come from the same list. Downloads run 16 at a time, the progress bar counts
     saved photos rather than tries, photos already saved are reused, and a photo is written to a
     temp file first so stopping with Ctrl+C never leaves a broken one (broken ones are fetched again).
-18. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
+18. **NaN guard and resume** (Dec 29). Zahan's full run on the 4 GB Quadro P2000 (float16 mixed
+    precision) was healthy for 2 epochs (epoch 2 validation: pixel F1 0.541, AUC 0.882), then the
+    loss turned NaN in epoch 3 and validation crashed. Changes:
+    * Pascal GPUs (compute capability 6.x) now train in float32: they have no fast float16 maths,
+      and float16 can overflow. Volta/Turing keep float16, Ampere and newer use bfloat16.
+    * A batch whose loss is not finite is skipped, and the BatchNorm statistics its forward pass
+      touched are put back (a forward pass changes them even when the step is skipped).
+    * Every 100 steps the weights are checked; if they went NaN/inf, the last good copy (kept in
+      RAM) is reloaded and the learning rate halved.
+    * The Bayar filter divides by the sum of its weights; that sum is now kept at least 0.5 away
+      from zero, because a sum near zero makes the filter explode, a likely cause of the NaN.
+    * Checkpoints with NaN weights are never written, so best.pt and last.pt always stay usable.
+      Checkpoints now include the optimizer, scaler and learning-rate state.
+    * `--resume checkpoints/last.pt` carries on from the next epoch without rebuilding the data.
+      Older checkpoints (weights only) resume too, with a fresh optimizer state.
+    * Validation and metrics treat a NaN prediction as "unsure" instead of crashing.
+19. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
     ID photos are sensitive.
 
 ## Checks run here (CPU, Dec 29, 2026)
 
-* 20 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
+* 24 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
   changed pixel; ID numbers never match the CNIC pattern; SPECIMEN is on every card; source parsers
   keep only CC BY 2.0 rows; model shapes; metric values; build -> train -> eval -> predict -> API -> demo.
 * The real `facebook/dinov2-base` loads and trains one step at 512 px (88.3M parameters, 15.9M trained).

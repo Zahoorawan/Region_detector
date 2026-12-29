@@ -30,6 +30,9 @@ class MetricAccumulator:
         self.f1, self.iou, self.fa, self.scores, self.labels, self.groups = [], [], [], [], [], []
 
     def add(self, prob_map: np.ndarray, gt: np.ndarray, valid: np.ndarray, score: float, label: int, group: str = ""):
+        if not np.isfinite(score):
+            score = 0.5  # a broken prediction counts as 'unsure', never crashes the report
+        prob_map = np.nan_to_num(prob_map, nan=0.0)
         pred = (prob_map >= self.t).astype(np.float32)
         if label == 1 and gt.sum() > 0:
             f1, iou = pixel_f1_iou(pred, gt, valid)

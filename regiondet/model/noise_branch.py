@@ -48,7 +48,11 @@ class BayarConv(nn.Module):
         self.weight = nn.Parameter(torch.randn(out_ch, in_ch, k * k - 1) * 0.01)
 
     def constrained(self):
-        w = self.weight / (self.weight.sum(-1, keepdim=True).abs() + 1e-6)  # off-centre weights sum to ~1
+        # off-centre weights divided by their sum, so they add up to ~1 (Bayar & Stamm). The sum is
+        # kept at least 0.5 away from zero: a sum near zero would blow the filter up and give NaN.
+        ssum = self.weight.sum(-1, keepdim=True)
+        ssum = torch.where(ssum >= 0, ssum.clamp(min=0.5), ssum.clamp(max=-0.5))
+        w = self.weight / ssum
         c = self.k * self.k // 2
         centre = -torch.ones(*w.shape[:2], 1, device=w.device, dtype=w.dtype)
         full = torch.cat([w[..., :c], centre, w[..., c:]], -1)

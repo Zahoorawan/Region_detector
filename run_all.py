@@ -9,6 +9,8 @@ Options:
   --no-ai          use OpenCV inpainting instead of SDXL (no diffusers download, much faster)
   --lowmem         small-GPU settings (configs/lowmem.yaml); turned on by itself for GPUs under 6 GB
   --no-lowmem      never turn the small-GPU settings on by itself
+  --resume PATH    continue training from a checkpoint, e.g.
+                   python run_all.py --mode full --steps train,eval --resume checkpoints/last.pt
   --set key=value  any config override, e.g. --set train.batch_size=4
 """
 from __future__ import annotations
@@ -37,6 +39,7 @@ def main():
     ap.add_argument("--no-ai", action="store_true")
     ap.add_argument("--lowmem", action="store_true")
     ap.add_argument("--no-lowmem", action="store_true")
+    ap.add_argument("--resume", default=None)
     ap.add_argument("--set", action="append", default=[])
     a = ap.parse_args()
 
@@ -55,6 +58,8 @@ def main():
     for kv in a.set:
         k, v = kv.split("=", 1)
         set_by_dots(cfg, k, v)
+    if a.resume:
+        cfg["train"]["resume"] = a.resume
     steps = [s.strip() for s in a.steps.split(",") if s.strip()]
     t_start = time.time()
     for i, step in enumerate(steps, 1):
