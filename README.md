@@ -27,6 +27,8 @@ run.bat --mode quick
   prints the steps and carries on with extra Open Images photos instead. To add Unsplash: open
   https://unsplash.com/data/lite/latest in your browser, then move the zip (about 700 MB) to
   `data\raw\unsplash_lite\unsplash-research-dataset-lite-latest.zip` and run again.
+* Open Images photos come from Open Images' own copy on Amazon S3 (the old Flickr links mostly no
+  longer work), 16 at a time. Photos already downloaded are kept if you stop and run again.
 * `--mode full` uses `configs/default.yaml`: 3,000 + 3,000 photos, 4,000 cards, 15 epochs.
 * `--no-ai` swaps SDXL for OpenCV inpainting: no 7 GB model download and much faster, but the
   dataset then has no real AI edits. The time each step took is printed when it ends.
@@ -82,7 +84,7 @@ photo ──┬─► DINOv2 backbone (what is in the picture) ─────�
 | `regiondet/api/` | FastAPI server, photos processed in memory only | `uvicorn regiondet.api.server:app` |
 | `regiondet/app/` | Gradio demo | `python -m regiondet.app.gradio_app` |
 | `configs/` | `default.yaml` (full), `quick.yaml`, `smoke.yaml`, `lowmem.yaml` (small GPUs) | `--set key=value` overrides any value |
-| `tests/` | 18 tests, offline, CPU | `python -m pytest -q tests` |
+| `tests/` | 20 tests, offline, CPU | `python -m pytest -q tests` |
 | `docs/PIPELINE_NOTES.md` | Every pipeline step and why | |
 
 ## Datasets made

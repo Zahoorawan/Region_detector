@@ -34,6 +34,7 @@ OPEN_IMAGES_META = {
     "validation": "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv",
     "test": "https://storage.googleapis.com/openimages/2018_04/test/test-images-with-rotation.csv",
 }
+OPEN_IMAGES_S3 = "https://open-images-dataset.s3.amazonaws.com/{subset}/{image_id}.jpg"
 CC_BY_2 = "creativecommons.org/licenses/by/2.0"
 USER_AGENT = "regiondet-dataset-builder/0.1"
 
@@ -66,14 +67,89 @@ def _download(url: str, dest: Path, timeout: int = 60) -> Path:
 
 
 def _fetch_image(url: str, dest: Path, long_side: int) -> bool:
+    """Download one image, resize, and save it. Written to a temp file first, so a run
+    stopped with Ctrl+C never leaves a half-written photo behind."""
     try:
         r = requests.get(url, timeout=30, headers={"User-Agent": USER_AGENT})
         r.raise_for_status()
         im = Image.open(io.BytesIO(r.content)).convert("RGB")
-        save_rgb(resize_long_side(np.array(im), long_side), dest, quality=95)
+        tmp = dest.with_name(dest.stem + ".part" + dest.suffix)
+        save_rgb(resize_long_side(np.array(im), long_side), tmp, quality=95)
+        tmp.replace(dest)
         return True
     except Exception:
         return False
+
+
+def _is_good_image(path: Path) -> bool:
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    try:
+        with Image.open(path) as im:
+            im.verify()
+        return True
+    except Exception:
+        return False
+
+
+def fetch_many(items, max_images: int, long_side: int, desc: str, workers: int = 16, fail_after: int = 50):
+    """Download photos in parallel until `max_images` are saved.
+
+    items: iterable of (dest Path, [candidate urls...], payload). Photos already on disk count
+    straight away. Each photo tries its URLs in order. Yields (dest, payload) for each saved
+    photo. The progress bar counts saved photos, not tries."""
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+    items = list(items)
+    pending, got = [], 0
+    bar = tqdm(total=max_images, desc=desc, unit="photo")
+    for dest, urls, payload in items:
+        if got >= max_images:
+            break
+        if _is_good_image(dest):
+            got += 1
+            bar.update(1)
+            yield dest, payload
+        else:
+            pending.append((dest, urls, payload))
+
+    def job(dest, urls):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        return any(_fetch_image(u, dest, long_side) for u in urls if u)
+
+    tried = failed = 0
+    it = iter(pending)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        running = {}
+        while got < max_images:
+            while len(running) < workers * 2:
+                nxt = next(it, None)
+                if nxt is None:
+                    break
+                running[pool.submit(job, nxt[0], nxt[1])] = nxt
+            if not running:
+                break
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
+            for fut in done:
+                dest, _, payload = running.pop(fut)
+                tried += 1
+                if fut.result() and got < max_images:
+                    got += 1
+                    bar.update(1)
+                    yield dest, payload
+                else:
+                    failed += 1
+                    bar.set_postfix(failed=failed)
+            if tried >= fail_after and got == 0:
+                for f in running:
+                    f.cancel()
+                bar.close()
+                raise ConnectionError(f"the first {fail_after} {desc} downloads all failed")
+        for f in running:
+            f.cancel()
+    bar.close()
+    if got < max_images:
+        print(f"{desc}: saved {got} of {max_images} photos ({failed} downloads failed, no more candidates).")
 
 
 UNSPLASH_MANUAL_STEPS = """
@@ -112,23 +188,15 @@ def unsplash_lite(raw_dir: Path, max_images: int, long_side: int, seed: int,
     csv.field_size_limit(10**7)
     rows = list(csv.DictReader(io.StringIO(text), delimiter="\t", quoting=csv.QUOTE_NONE))
     random.Random(seed).shuffle(rows)
-    got = tried = 0
-    for row in tqdm(rows, desc="unsplash_lite", total=min(len(rows), max_images)):
-        if got >= max_images:
-            break
-        if tried >= 50 and got == 0:
-            raise ConnectionError("the first 50 Unsplash image downloads all failed")
-        pid = row["photo_id"]
-        dest = root / "images" / f"{pid}.jpg"
-        url = row["photo_image_url"] + f"?w={long_side}&q=90&fm=jpg"
-        tried += 1
-        if dest.exists() or _fetch_image(url, dest, long_side):
-            got += 1
-            who = " ".join(x for x in [row.get("photographer_first_name", ""),
-                                       row.get("photographer_last_name", "")] if x).strip()
-            yield PhotoRecord(f"unsplash_{pid}", str(dest), "unsplash_lite", "Unsplash Lite terms (no redistribution)",
-                              f"Photo by {who or row.get('photographer_username', 'unknown')} on Unsplash",
-                              row.get("photo_url", ""))
+    items = ((root / "images" / f"{row['photo_id']}.jpg",
+              [row["photo_image_url"] + f"?w={long_side}&q=90&fm=jpg"], row) for row in rows)
+    for dest, row in fetch_many(items, max_images, long_side, "unsplash_lite"):
+        who = " ".join(x for x in [row.get("photographer_first_name", ""),
+                                   row.get("photographer_last_name", "")] if x).strip()
+        yield PhotoRecord(f"unsplash_{row['photo_id']}", str(dest), "unsplash_lite",
+                          "Unsplash Lite terms (no redistribution)",
+                          f"Photo by {who or row.get('photographer_username', 'unknown')} on Unsplash",
+                          row.get("photo_url", ""))
 
 
 def open_images(raw_dir: Path, max_images: int, long_side: int, seed: int, split: str = "train") -> Iterator[PhotoRecord]:
@@ -144,23 +212,19 @@ def open_images(raw_dir: Path, max_images: int, long_side: int, seed: int, split
             if lic.endswith(CC_BY_2):  # CC BY 2.0 only - no BY-SA, BY-NC, BY-ND
                 rows.append(row)
     random.Random(seed).shuffle(rows)
-    got = tried = 0
-    for row in tqdm(rows, desc="open_images", total=min(len(rows), max_images)):
-        if got >= max_images:
-            break
-        if tried >= 50 and got == 0:
-            raise ConnectionError("the first 50 Open Images downloads all failed")
-        tried += 1
-        iid = row["ImageID"]
-        dest = root / "images" / f"{iid}.jpg"
-        url = row.get("Thumbnail300KURL") or row["OriginalURL"]
-        if long_side > 640 and row.get("OriginalURL"):
-            url = row["OriginalURL"]
-        if dest.exists() or _fetch_image(url, dest, long_side):
-            got += 1
-            yield PhotoRecord(f"oi_{iid}", str(dest), "open_images", "CC BY 2.0",
-                              f"{row.get('Title', '')} by {row.get('Author', 'unknown')} ({row.get('AuthorProfileURL', '')})",
-                              row.get("OriginalLandingURL", ""))
+
+    def urls(row):
+        # 1) Open Images' own copy on Amazon S3 (reliable), 2) Flickr thumbnail, 3) Flickr original.
+        # Most Flickr links in the list no longer work, which is why S3 comes first.
+        subset = (row.get("Subset") or split).strip() or split
+        return [OPEN_IMAGES_S3.format(subset=subset, image_id=row["ImageID"]),
+                row.get("Thumbnail300KURL"), row.get("OriginalURL")]
+
+    items = ((root / "images" / f"{row['ImageID']}.jpg", urls(row), row) for row in rows)
+    for dest, row in fetch_many(items, max_images, long_side, "open_images"):
+        yield PhotoRecord(f"oi_{row['ImageID']}", str(dest), "open_images", "CC BY 2.0",
+                          f"{row.get('Title', '')} by {row.get('Author', 'unknown')} ({row.get('AuthorProfileURL', '')})",
+                          row.get("OriginalLandingURL", ""))
 
 
 def local_folder(path: str | Path, max_images: int, long_side: int, out_dir: Path) -> Iterator[PhotoRecord]:
@@ -238,5 +302,6 @@ def collect(cfg: dict, raw_dir: Path) -> list[PhotoRecord]:
         except Exception as e:
             print(f"Open Images could not be downloaded ({type(e).__name__}: {e}). "
                   "Check your internet connection and run again.")
+    out.sort(key=lambda r: r.id)  # same order every run, whatever order downloads finished in
     print(f"photos collected: {len(out)} " + str({s: sum(r.source == s for r in out) for s in sorted({r.source for r in out})}))
     return out

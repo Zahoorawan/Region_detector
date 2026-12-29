@@ -49,12 +49,20 @@ Written while building, so the full method is on record (Dec 29, 2026).
     (HTTP 403). The code does not pretend to be a browser to get round that; it prints steps to
     download the zip in a browser, and meanwhile takes the same number of extra Open Images photos
     so the run still has enough data.
-17. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
+17. **Open Images from its own S3 copy** (Dec 29). On Zahan's PC only 141 of about 4,400 tries
+    worked in 80 minutes, because most Flickr links in the Open Images list no longer work. Photos
+    now come first from Open Images' own copy at
+    `https://open-images-dataset.s3.amazonaws.com/<subset>/<ImageID>.jpg`, then the Flickr
+    thumbnail, then the Flickr original. The licence filter (CC BY 2.0 only) and the author/URL
+    attribution still come from the same list. Downloads run 16 at a time, the progress bar counts
+    saved photos rather than tries, photos already saved are reused, and a photo is written to a
+    temp file first so stopping with Ctrl+C never leaves a broken one (broken ones are fetched again).
+18. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
     ID photos are sensitive.
 
 ## Checks run here (CPU, Dec 29, 2026)
 
-* 18 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
+* 20 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every
   changed pixel; ID numbers never match the CNIC pattern; SPECIMEN is on every card; source parsers
   keep only CC BY 2.0 rows; model shapes; metric values; build -> train -> eval -> predict -> API -> demo.
 * The real `facebook/dinov2-base` loads and trains one step at 512 px (88.3M parameters, 15.9M trained).
