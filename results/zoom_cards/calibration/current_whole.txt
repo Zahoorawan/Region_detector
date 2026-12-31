@@ -1,0 +1,18 @@
+Loading weights:   0%|          | 0/223 [00:00<?, ?it/s]Loading weights:  10%|#         | 23/223 [00:00<00:00, 225.19it/s]Loading weights:  21%|##        | 46/223 [00:00<00:00, 179.62it/s]Loading weights: 100%|##########| 223/223 [00:00<00:00, 865.70it/s]
+{
+  "val_cards": 426,
+  "auc": {
+    "full": 0.7570326278659613
+  },
+  "pixel_f1": {
+    "full": 0.47921500916268983
+  },
+  "balanced_accuracy": 0.7248015873015873,
+  "settings": {
+    "frac": 0.375,
+    "overlap": 0.25,
+    "score": "full",
+    "heat": "full",
+    "logit_shift": 2.052165150642395
+  }
+}

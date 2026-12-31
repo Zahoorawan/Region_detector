@@ -1,0 +1,20 @@
+# Second training stage: start from the finished model and learn zoomed-in card sections.
+# Made for the 4 GB GPU. Saves to its own folders, so checkpoints/best.pt is never touched.
+#   python -m regiondet.train.train --config configs/zoom_cards.yaml
+paths: {checkpoints: checkpoints/zoom_cards, results: results/zoom_cards}
+image_size: 384
+model: {backbone_size: 392, train_blocks: 1}
+ai_inpaint: {backend: opencv}
+train:
+  init_from: checkpoints/best.pt   # weights only; epochs and optimizer start fresh
+  epochs: 8
+  batch_size: 2
+  val_batch_size: 4
+  grad_accum: 4
+  num_workers: 2
+  lr: 1.0e-4
+  backbone_lr: 5.0e-6
+  card_repeat: 2                   # every card twice per epoch...
+  photo_fraction: 0.35             # ...and a different third of the photos, so photos are not forgotten
+  zoom_prob: 0.65                  # share of card samples shown as a section
+  val_zoom_cards: 200              # validation cards checked in sections after each epoch

@@ -5,6 +5,8 @@ Most of it stays frozen; the last `train_blocks` transformer blocks are fine-tun
 """
 from __future__ import annotations
 
+import os
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -17,6 +19,9 @@ class DinoBackbone(nn.Module):
     def __init__(self, name: str = "facebook/dinov2-base", size: int = 518, train_blocks: int = 2,
                  tiny_random: bool = False):
         super().__init__()
+        # transformers can swap in speed-up code from the Hub, and checks its publisher online at every
+        # train()/eval() switch: one lost connection then stops a long run. Not needed here.
+        os.environ.setdefault("USE_HUB_KERNELS", "NO")
         from transformers import Dinov2Config, Dinov2Model
 
         if tiny_random:

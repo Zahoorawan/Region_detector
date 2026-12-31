@@ -1,0 +1,26 @@
+# Second ID card set: edits leave the traces real edits leave (regiondet/idcards/realistic.py).
+# The first set in data/idcards is not touched and stays available as a test set.
+# Build:  python -m regiondet.idcards.build_cards --config configs/cards_v2.yaml
+paths: {idcards: data/idcards_v2, checkpoints: checkpoints/cards_v2, results: results/cards_v2}
+image_size: 384
+model: {backbone_size: 392, train_blocks: 1}
+ai_inpaint: {backend: opencv}
+idcards:
+  realistic: true
+  id_prefix: card2
+  count: 8000
+  workers: 8
+  realistic_weights: {field_redraw: 5, field_patch: 1, face_swap: 2, ai_face: 0.7}
+train:
+  init_from: checkpoints/zoom_cards/epochs/epoch_7.pt
+  epochs: 5
+  batch_size: 2
+  val_batch_size: 4
+  grad_accum: 4
+  num_workers: 2
+  lr: 1.0e-4
+  backbone_lr: 5.0e-6
+  card_repeat: 1
+  photo_fraction: 0.35
+  zoom_prob: 0.65
+  val_zoom_cards: 200

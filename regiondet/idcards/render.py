@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..utils.fonts import get_font, prepare_rtl, urdu_supported
+from ..utils.fonts import font_from, get_font, prepare_rtl, urdu_supported
 from .templates import LABELS, Template
 
 CARD_W, CARD_H = 1012, 638  # ID-1 card shape (85.6 x 54 mm)
@@ -26,6 +26,7 @@ class TextStyle:
     dy: int = 0
     color_shift: int = 0
     bold: bool = True
+    font: str | None = None         # font file for Latin text; None = the default bold/regular font
 
 
 def _pattern(d: ImageDraw.ImageDraw, t: Template, w: int, h: int, seed: int):
@@ -79,7 +80,8 @@ def draw_value(d: ImageDraw.ImageDraw, t: Template, field: str, value: str, box_
         d.text(pos, text, fill=col, font=font, **kw)
         bb = d.textbbox(pos, text, font=font, **kw)
     else:
-        font = get_font(max(12, int(bh * 0.62 * style.size_scale)), "bold" if style.bold else "regular")
+        size = max(12, int(bh * 0.62 * style.size_scale))
+        font = font_from(style.font, size) if style.font else get_font(size, "bold" if style.bold else "regular")
         pos = (x0 + lab_w + style.dx, y0 + int(bh * 0.12) + style.dy)
         d.text(pos, value, fill=col, font=font)
         bb = d.textbbox(pos, value, font=font)

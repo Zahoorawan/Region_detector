@@ -1,0 +1,3 @@
+Loading weights:   0%|          | 0/223 [00:00<?, ?it/s]Loading weights:   5%|4         | 11/223 [00:00<00:02, 85.09it/s]Loading weights:  11%|#         | 24/223 [00:00<00:02, 97.57it/s]Loading weights:  15%|#5        | 34/223 [00:00<00:02, 84.28it/s]Loading weights:  48%|####7     | 107/223 [00:00<00:00, 296.34it/s]Loading weights: 100%|##########| 223/223 [00:00<00:00, 442.11it/s]
+[none] n=400 pixel F1=0.3848522173630981 IoU=0.31802205216822593 AUC=0.7209122052461804 acc=0.6625
+saved Z:\region detector\results\cards_v2\test_ep3_oldcards\eval_test.json

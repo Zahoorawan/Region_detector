@@ -17,6 +17,7 @@ import torch
 
 from ..augment.degrade import ROBUSTNESS_TESTS
 from ..data.dataset import letterbox, load_rows
+from ..infer.zoom import zoom_predict
 from ..model.hybrid import load_checkpoint
 from ..utils.config import amp_dtype_for, load_config, resolve, set_by_dots
 from ..utils.io import load_mask, load_rgb
@@ -37,6 +38,7 @@ def evaluate(cfg, checkpoint, split="test", tests=None, max_images=None, batch_s
     model, ck = load_checkpoint(checkpoint, device)
     size = int(ck.get("image_size", cfg["image_size"]))
     amp = amp_dtype_for(device)
+    card_settings = ck.get("card_settings")  # set by calibrate_cards.py: cards are checked in sections
     mans = [resolve(cfg["paths"][k]) / "manifest.jsonl" for k in cfg["train"].get("datasets", ["dataset", "idcards"])]
     rows = load_rows(mans, split)
     if max_images:
@@ -50,15 +52,20 @@ def evaluate(cfg, checkpoint, split="test", tests=None, max_images=None, batch_s
         by_kind, by_edit = defaultdict(lambda: MetricAccumulator(thr)), defaultdict(lambda: MetricAccumulator(thr))
         for i in range(0, len(rows), batch_size):
             chunk = rows[i:i + batch_size]
-            imgs, masks, valids = [], [], []
+            imgs, masks, valids, zoomed = [], [], [], {}
             for r in chunk:
                 root = Path(r["_root"])
                 img = load_rgb(root / r["image"])
                 m = load_mask(root / r["mask"] if r.get("mask") else None, img.shape[:2])
                 img, m = fn(img, m)
+                if card_settings and r.get("kind") == "idcard":
+                    heat, s = zoom_predict(model, img, size, device, amp, card_settings, batch_size)
+                    zoomed[len(imgs)] = (letterbox(img, heat, size)[1], s)
                 img, m, v = letterbox(img, m, size)
                 imgs.append(img); masks.append(m); valids.append(v)
             probs, scores = predict_batch(model, imgs, device, amp)
+            for j, (p, s) in zoomed.items():
+                probs[j], scores[j] = p, s
             for r, p, m, v, s in zip(chunk, probs, masks, valids, scores):
                 for acc in (overall, by_kind[r.get("kind", "photo")], by_edit[r.get("edit_type", "none")]):
                     acc.add(p, m, v, s, int(r["label"]))
@@ -70,7 +77,7 @@ def evaluate(cfg, checkpoint, split="test", tests=None, max_images=None, batch_s
               f"AUC={a['image_auc']} acc={a['image_accuracy']}")
     meta = {"date_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "checkpoint": str(checkpoint),
             "split": split, "n_rows": len(rows), "threshold": thr, "model_cfg": ck.get("model_cfg"),
-            "train_info": ck.get("extra"), "device": device}
+            "train_info": ck.get("extra"), "device": device, "card_settings": card_settings}
     out = {"meta": meta, "results": results}
     res_dir = resolve(cfg["paths"]["results"])
     res_dir.mkdir(parents=True, exist_ok=True)

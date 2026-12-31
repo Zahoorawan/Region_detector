@@ -1,0 +1,207 @@
+{
+  "meta": {
+    "date_utc": "2026-12-31T05:13:07+00:00",
+    "checkpoint": "checkpoints/zoom_cards/calibrated/current_whole.pt",
+    "split": "test",
+    "n_rows": 1004,
+    "threshold": 0.5,
+    "model_cfg": {
+      "backbone": "facebook/dinov2-base",
+      "backbone_size": 392,
+      "train_blocks": 1,
+      "noise_channels": [
+        32,
+        64,
+        128,
+        256
+      ],
+      "decoder_dim": 128,
+      "tiny_random": false,
+      "use_backbone": true,
+      "use_noise": true
+    },
+    "train_info": {
+      "epoch": 13,
+      "step": 12883,
+      "train_loss": 0.3307440399204141,
+      "skipped_batches": 0,
+      "restores": 0,
+      "val": {
+        "n_images": 1061,
+        "n_edited": 537,
+        "n_clean": 524,
+        "pixel_f1": 0.6510435700759156,
+        "pixel_iou": 0.5726364294316135,
+        "clean_false_alarm_pixels": 0.004304265905010867,
+        "image_accuracy": 0.8199811498586239,
+        "image_auc": 0.9123327931539369,
+        "image_false_alarm_rate": 0.1736641221374046,
+        "image_recall": 0.813780260707635
+      },
+      "val_score": 0.7816881816149263,
+      "seconds": 2261.2
+    },
+    "device": "cuda",
+    "card_settings": {
+      "frac": 0.375,
+      "overlap": 0.25,
+      "score": "full",
+      "heat": "full",
+      "logit_shift": 2.052165150642395
+    }
+  },
+  "results": {
+    "none": {
+      "all": {
+        "n_images": 1004,
+        "n_edited": 497,
+        "n_clean": 507,
+        "pixel_f1": 0.6417041974062494,
+        "pixel_iou": 0.5722699667420682,
+        "clean_false_alarm_pixels": 0.0039553055978419375,
+        "image_accuracy": 0.8286852589641435,
+        "image_auc": 0.9069406577532254,
+        "image_false_alarm_rate": 0.07297830374753451,
+        "image_recall": 0.7283702213279678
+      },
+      "by_kind": {
+        "photo": {
+          "n_images": 604,
+          "n_edited": 294,
+          "n_clean": 310,
+          "pixel_f1": 0.7890294438793127,
+          "pixel_iou": 0.7128802004115293,
+          "clean_false_alarm_pixels": 0.0006692735255749158,
+          "image_accuracy": 0.9221854304635762,
+          "image_auc": 0.9510697827518103,
+          "image_false_alarm_rate": 0.01935483870967742,
+          "image_recall": 0.8605442176870748
+        },
+        "idcard": {
+          "n_images": 400,
+          "n_edited": 203,
+          "n_clean": 197,
+          "pixel_f1": 0.42833659906595084,
+          "pixel_iou": 0.3686275593587111,
+          "clean_false_alarm_pixels": 0.009126219011054003,
+          "image_accuracy": 0.6875,
+          "image_auc": 0.7427671226025856,
+          "image_false_alarm_rate": 0.15736040609137056,
+          "image_recall": 0.5369458128078818
+        }
+      },
+      "by_edit": {
+        "copy_move": {
+          "n_images": 37,
+          "n_edited": 37,
+          "n_clean": 0,
+          "pixel_f1": 0.5757832844749506,
+          "pixel_iou": 0.4746989667242113,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.7027027027027027,
+          "image_auc": null,
+          "image_recall": 0.7027027027027027
+        },
+        "ai_inpaint": {
+          "n_images": 104,
+          "n_edited": 104,
+          "n_clean": 0,
+          "pixel_f1": 0.8866419877421265,
+          "pixel_iou": 0.8327276678588229,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.9230769230769231,
+          "image_auc": null,
+          "image_recall": 0.9230769230769231
+        },
+        "none": {
+          "n_images": 507,
+          "n_edited": 0,
+          "n_clean": 507,
+          "pixel_f1": null,
+          "pixel_iou": null,
+          "clean_false_alarm_pixels": 0.0039553055978419375,
+          "image_accuracy": 0.9270216962524654,
+          "image_auc": null,
+          "image_false_alarm_rate": 0.07297830374753451
+        },
+        "object_removal": {
+          "n_images": 56,
+          "n_edited": 56,
+          "n_clean": 0,
+          "pixel_f1": 0.6911752968770645,
+          "pixel_iou": 0.6116317278010903,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.8035714285714286,
+          "image_auc": null,
+          "image_recall": 0.8035714285714286
+        },
+        "text_replace": {
+          "n_images": 36,
+          "n_edited": 36,
+          "n_clean": 0,
+          "pixel_f1": 0.7731729850716096,
+          "pixel_iou": 0.6855681492360604,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.8611111111111112,
+          "image_auc": null,
+          "image_recall": 0.8611111111111112
+        },
+        "splice": {
+          "n_images": 61,
+          "n_edited": 61,
+          "n_clean": 0,
+          "pixel_f1": 0.8511453141322954,
+          "pixel_iou": 0.7620886814019177,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.9016393442622951,
+          "image_auc": null,
+          "image_recall": 0.9016393442622951
+        },
+        "ai_face": {
+          "n_images": 31,
+          "n_edited": 31,
+          "n_clean": 0,
+          "pixel_f1": 0.9496193315941536,
+          "pixel_iou": 0.9049858682092576,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 1.0,
+          "image_auc": null,
+          "image_recall": 1.0
+        },
+        "field_patch": {
+          "n_images": 28,
+          "n_edited": 28,
+          "n_clean": 0,
+          "pixel_f1": 0.40492085536076117,
+          "pixel_iou": 0.28831219040253936,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.8214285714285714,
+          "image_auc": null,
+          "image_recall": 0.8214285714285714
+        },
+        "field_redraw": {
+          "n_images": 94,
+          "n_edited": 94,
+          "n_clean": 0,
+          "pixel_f1": 0.14631964924891008,
+          "pixel_iou": 0.10046710633357617,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.23404255319148937,
+          "image_auc": null,
+          "image_recall": 0.23404255319148937
+        },
+        "face_swap": {
+          "n_images": 50,
+          "n_edited": 50,
+          "n_clean": 0,
+          "pixel_f1": 0.6484459870294083,
+          "pixel_iou": 0.585203666174082,
+          "clean_false_alarm_pixels": null,
+          "image_accuracy": 0.66,
+          "image_auc": null,
+          "image_recall": 0.66
+        }
+      }
+    }
+  }
+}

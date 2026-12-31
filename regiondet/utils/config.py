@@ -9,6 +9,8 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
+# The model the app, the API and predict use: trained and tuned for ID cards as well as photos.
+CARD_CHECKPOINT = "checkpoints/cards_v2/calibrated/new_ep3.pt"
 
 
 def _merge(base: dict, extra: dict) -> dict:
@@ -37,6 +39,15 @@ def resolve(p: str | Path) -> Path:
     """Paths in the config are relative to the project folder unless absolute."""
     p = Path(p)
     return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+def default_checkpoint(checkpoints_dir: str | Path = "checkpoints") -> Path:
+    """The ID card model when it is there, else best.pt. A run with its own checkpoints folder
+    (e.g. smoke mode) always gets that folder's best.pt."""
+    folder, card = resolve(checkpoints_dir), resolve(CARD_CHECKPOINT)
+    if folder == resolve("checkpoints") and card.exists():
+        return card
+    return folder / "best.pt"
 
 
 def set_by_dots(cfg: dict, key: str, value: Any) -> None:

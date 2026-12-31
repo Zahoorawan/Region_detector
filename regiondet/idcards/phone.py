@@ -25,8 +25,10 @@ def _surface(h: int, w: int, rng: random.Random, backgrounds: list[np.ndarray] |
     return synthetic_photo(rng, h, w)
 
 
-def phone_photo(card: np.ndarray, mask: np.ndarray, rng: random.Random, out_long: int = 1024,
-                backgrounds: list[np.ndarray] | None = None):
+def place(card: np.ndarray, mask: np.ndarray, rng: random.Random, out_long: int = 1024,
+          backgrounds: list[np.ndarray] | None = None):
+    """The scene in front of the camera: card on a surface, tilted, lit. The same rng state gives
+    the same scene, so two versions of a card can be photographed in exactly the same way."""
     ch, cw = card.shape[:2]
     W = out_long
     H = int(out_long * rng.uniform(0.72, 1.33))
@@ -58,7 +60,12 @@ def phone_photo(card: np.ndarray, mask: np.ndarray, rng: random.Random, out_long
         r = rng.uniform(0.08, 0.3) * max(H, W)
         glare = np.exp(-((yy - gy) ** 2 + (xx - gx) ** 2) / (2 * r * r)) * rng.uniform(40, 120)
         img += glare[..., None]
-    img = np.clip(img, 0, 255).astype(np.uint8)
+    return np.clip(img, 0, 255).astype(np.uint8), (wmask > 0.5).astype(np.float32)
+
+
+def phone_photo(card: np.ndarray, mask: np.ndarray, rng: random.Random, out_long: int = 1024,
+                backgrounds: list[np.ndarray] | None = None):
+    img, wmask = place(card, mask, rng, out_long, backgrounds)
     if rng.random() < 0.5:
         img = cv2.GaussianBlur(img, (0, 0), rng.uniform(0.4, 1.4))
     if rng.random() < 0.3:  # slight motion blur
@@ -67,4 +74,4 @@ def phone_photo(card: np.ndarray, mask: np.ndarray, rng: random.Random, out_long
     noise = np.random.default_rng(rng.randrange(2**31)).normal(0, rng.uniform(1, 5), img.shape)
     img = np.clip(img + noise, 0, 255).astype(np.uint8)
     img = jpeg(img, rng.randint(60, 95))
-    return img, (wmask > 0.5).astype(np.float32)
+    return img, wmask

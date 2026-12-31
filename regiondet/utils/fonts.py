@@ -61,6 +61,25 @@ def get_font(size: int, kind: str = "regular") -> ImageFont.FreeTypeFont | Image
     return ImageFont.truetype(str(path), size)
 
 
+# Bold and regular faces a card printer might use; only the ones installed here are used.
+CARD_FONT_FILES = ["arialbd", "calibrib", "tahomabd", "verdanab", "segoeuib", "timesbd", "courbd", "consolab",
+                   "georgiab", "trebucbd", "cambriab", "corbelb", "framd", "gadugib", "ebrimabd", "arial",
+                   "calibri", "tahoma", "verdana", "segoeui", "lucon"]
+
+
+@lru_cache(maxsize=1)
+def card_fonts() -> tuple[str, ...]:
+    """Paths of the fonts available for card text (at least one; more give more varied cards)."""
+    found = [p for n in CARD_FONT_FILES if (p := Path("C:/Windows/Fonts") / f"{n}.ttf").exists()]
+    found += [c for c in BOLD_CANDIDATES + LATIN_CANDIDATES if c.exists() and c not in found]
+    return tuple(str(p) for p in found)
+
+
+@lru_cache(maxsize=1024)
+def font_from(path: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, size)
+
+
 def has_raqm() -> bool:
     return bool(features.check("raqm"))
 
