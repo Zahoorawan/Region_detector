@@ -27,8 +27,6 @@ VERDICTS = {
                      "The whole picture looks AI-generated or redrawn by AI. No single area stands out."),
     "maybe_ai": ("Possibly made by AI",
                  "The picture has some signs of AI, but the result is close. Check it another way."),
-    "labelled": ("The file says AI was used",
-                 "A label inside the file says so, even though the picture itself did not give it away."),
     "clean": ("Nothing found",
               "Neither check found a problem. That is not proof the photo is real."),
 }
@@ -59,12 +57,8 @@ class WholeImageCheck:
         return self.load().crop_probs(Image.fromarray(rgb))
 
 
-def verdict_for(edited: bool, ai_probability: float | None, possible: float = 0.5, likely: float = 0.7,
-                ai_label: bool = False) -> str:
-    """`ai_probability` is None when the whole-image check did not run. `ai_label`: the file itself says AI was
-    used, which counts unless the models already found something stronger."""
-    if ai_label and not edited and (ai_probability is None or ai_probability < likely):
-        return "labelled"
+def verdict_for(edited: bool, ai_probability: float | None, possible: float = 0.5, likely: float = 0.7) -> str:
+    """`ai_probability` is None when the whole-image check did not run."""
     p = -1.0 if ai_probability is None else ai_probability
     if edited:
         return "both" if p >= likely else "edited"
@@ -93,7 +87,7 @@ class CombinedDetector:
         self.region, self.whole_image = region, whole_image
         self._lock = threading.Lock()
 
-    def __call__(self, rgb: np.ndarray, kind: str = "photo", check: str = "both", ai_label: bool = False) -> dict:
+    def __call__(self, rgb: np.ndarray, kind: str = "photo", check: str = "both") -> dict:
         """check: "both", "edit" (region model only) or "ai" (whole-image model only)."""
         with self._lock:  # one photo at a time: the models share one small GPU
             r = dict(self.region(rgb, kind)) if check != "ai" else {"edited": False}
@@ -110,7 +104,7 @@ class CombinedDetector:
                     except Exception as e:  # e.g. CLIP not downloaded yet and no internet
                         status = "unavailable"
                         r["ai_error"] = f"{type(e).__name__}: {e}"
-        code = verdict_for(r["edited"], p, ai_label=ai_label)
+        code = verdict_for(r["edited"], p)
         headline, explanation = VERDICTS[code]
         if code == "clean" and check == "ai":
             if status == "ok":

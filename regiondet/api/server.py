@@ -126,7 +126,7 @@ async def stress(file: UploadFile = File(...), kind: Literal["photo", "idcard"] 
 
 
 def _answer(rgb: np.ndarray, kind: str, check: str, info: dict) -> dict:
-    r = get_predictor()(rgb, kind, check, info["ai_label"])
+    r = get_predictor()(rgb, kind, check)
     p = r["ai_probability"]
     out = {
         "check": check,
@@ -149,7 +149,7 @@ def _answer(rgb: np.ndarray, kind: str, check: str, info: dict) -> dict:
         evidence["reasons"] += ev.ai_reasons(p, crops, info, pic)
     if check != "ai":
         areas = ev.compare_areas(rgb, r["mask"], r["regions"])
-        reasons = ev.edit_reasons(r, areas, info)
+        reasons = ev.edit_reasons(r, areas)
         evidence["reasons"] += [x for x in reasons if x not in evidence["reasons"]]
         evidence.update(areas=areas, grain_png_base64=_png_b64(ev.map_picture(rgb, "grain")),
                         compression_png_base64=_png_b64(ev.map_picture(rgb, "compression")))

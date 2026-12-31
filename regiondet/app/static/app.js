@@ -108,8 +108,7 @@ function gauge(p, colour) {
 const panel = (title, sub, body, decides, cls = '') => `<div class="panel ${cls}">${decides === null ? '' : `<span class="tag ${decides ? 'key1' : ''}">${decides ? 'Decides the result' : 'Background'}</span>`}<h3>${title}</h3><p class="sub">${sub}</p>${body}</div>`;
 function fileTable(f) {
   const size = f.bytes > 1e6 ? (f.bytes / 1e6).toFixed(1) + ' MB' : Math.ceil(f.bytes / 1e3) + ' KB';
-  const rows = [['AI label', f.ai_label ? 'Found' + (f.ai_tool ? ', names ' + f.ai_tool : '') : 'None'], ['Content Credentials', f.content_credentials ? 'Present (signature not checked)' : 'None'],
-    ['Camera', f.camera || 'Not recorded'], ['Date taken', f.taken || 'Not recorded'], ['Software', f.software || 'Not recorded'],
+  const rows = [['Camera', f.camera || 'Not recorded'], ['Date taken', f.taken || 'Not recorded'], ['Software', f.software || 'Not recorded'],
     ['Location', f.has_location ? 'Stored in the file. Remove it before sharing.' : 'None'],
     ['File', `${f.format || 'Unknown'}, ${f.width} x ${f.height}, ${size}`], ...(f.jpeg_quality ? [['JPEG quality', 'About ' + f.jpeg_quality + ' of 100']] : [])];
   return `<table>${rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
@@ -133,7 +132,7 @@ function open(id, scroll = true) {
   <div class="panel wide"><h3>Why this result</h3><ul class="why">${ev.reasons.map(x => `<li><i class="${x.tone}" role="img" aria-label="${TONE[x.tone]}">${MARK[x.tone]}</i><span>${esc(x.text)}</span></li>`).join('')}</ul></div>`;
   if (ai) {
     if (ev.crops) html += panel('Score for each part', 'The model looks at five overlapping parts. The final score is their average.', hbars(ev.crops.map((c, i) => [CROPS[i], c]), BLUE), true);
-    html += panel('What the file says', 'Facts stored inside the file. They can be removed or faked. An AI label counts towards the result.', fileTable(ev.file), ev.file.ai_label);
+    html += panel('What the file says', 'Facts stored inside the file. They can be removed or faked.', fileTable(ev.file), false);
     html += panel('Detail from coarse to fine', `How much detail the picture holds at each size (log scale). ${ev.reference_photos ? `The band covers 90% of ${ev.reference_photos} untouched photos.` : ''}`,
       `<div class="legend"><span><i style="background:${BLUE}"></i>This picture</span>${ev.reference_curve ? '<span><i style="background:#c3d2ea"></i>Usual range</span><span><i style="background:#7c889d;height:3px"></i>Typical photo</span>' : ''}</div>` + curveChart(ev.curve, ev.reference_curve), false);
     html += panel('Frequency pattern', 'The same detail as a picture. Evenly spaced bright dots away from the centre can be a trace of enlarging or AI generation.', `<img class="spec" src="${png(ev.spectrum_png_base64)}" alt="Frequency spectrum of the picture">`, false);
@@ -142,7 +141,7 @@ function open(id, scroll = true) {
     const has = ev.areas.some(Boolean);
     if (has) html += panel('Flagged areas against what is around them', 'A pasted or redrawn part often has a different texture. Different content can cause this too. Values are average brightness steps.',
       `<div class="legend"><span><i style="background:${ORANGE}"></i>Flagged area</span><span><i style="background:${BLUE}"></i>Just around it</span></div>` + areaBars(ev.areas), false);
-    html += panel('What the file says', 'Facts stored inside the file. They can be removed or faked. An AI label counts towards the result.', fileTable(ev.file), ev.file.ai_label, has ? '' : 'wide');
+    html += panel('What the file says', 'Facts stored inside the file. They can be removed or faked.', fileTable(ev.file), false, has ? '' : 'wide');
     html += panel('Grain and compression across the picture', 'Darker means more. Busy parts are naturally darker, so look for a patch whose shade does not fit what it shows.',
       `<div class="maps"><figure><img src="${png(ev.grain_png_base64)}" alt="Grain map"><figcaption><b>Grain.</b> Fine noise in each place.</figcaption></figure><figure><img src="${png(ev.compression_png_base64)}" alt="Compression error map"><figcaption><b>Compression error.</b> What changes when the picture is saved again.</figcaption></figure></div>`, false, 'wide');
   }

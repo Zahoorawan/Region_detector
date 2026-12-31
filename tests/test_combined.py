@@ -44,8 +44,6 @@ def test_verdicts():
     assert verdict_for(True, 0.55) == "edited"
     assert verdict_for(True, 0.9) == "both"
     assert verdict_for(True, None) == "edited" and verdict_for(False, None) == "clean"
-    assert verdict_for(False, 0.1, ai_label=True) == "labelled" == verdict_for(False, None, ai_label=True)
-    assert verdict_for(False, 0.9, ai_label=True) == "ai_generated" and verdict_for(True, None, ai_label=True) == "edited"
 
 
 def test_regions_are_fractions_of_the_photo():
@@ -99,26 +97,12 @@ def test_heat_layer_is_clear_where_nothing_was_found():
     assert layer[0, 0, 3] == 0 and layer[0, 1, 3] > 200 and layer[0, 1, 0] > layer[0, 1, 2]
 
 
-def test_file_labels():
-    from PIL.PngImagePlugin import PngInfo
+def test_file_info():
     from regiondet.infer.evidence import read_file_info
-
-    def png(info=None):
-        b = io.BytesIO()
-        Image.fromarray(IMG).save(b, format="PNG", pnginfo=info)
-        return b.getvalue()
-
-    plain = read_file_info(png())
-    assert not plain["ai_label"] and plain["ai_tool"] is None and (plain["width"], plain["height"]) == (200, 100)
-    c2pa = read_file_info(png() + b"jumb c2pa ChatGPT digitalsourcetype/trainedAlgorithmicMedia")
-    assert c2pa["ai_label"] and c2pa["ai_tool"] == "ChatGPT" and c2pa["ai_label_kind"] == "made"
-    assert read_file_info(png() + b"compositeWithTrainedAlgorithmicMedia")["ai_label_kind"] == "partly"
-    sd = PngInfo()
-    sd.add_text("parameters", "a cat\nSteps: 20, Sampler: Euler")
-    assert read_file_info(png(sd))["ai_tool"] == "Stable Diffusion"
     b = io.BytesIO()
     Image.fromarray(IMG).save(b, format="JPEG", quality=75)
-    assert abs(read_file_info(b.getvalue())["jpeg_quality"] - 75) <= 2
+    info = read_file_info(b.getvalue())
+    assert abs(info["jpeg_quality"] - 75) <= 2 and (info["width"], info["height"]) == (200, 100)
 
 
 def test_evidence_handles_tiny_and_flat_pictures():

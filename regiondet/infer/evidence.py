@@ -1,9 +1,8 @@
-"""The explanation shown under a result: file labels, measurements, graphs and plain-language reasons.
+"""The explanation shown under a result: file facts, measurements, graphs and plain-language reasons.
 
 Two kinds of evidence, kept apart on purpose:
-  * what decided the score: the trained models (their heatmap, or their score for each crop) and any AI label
-    written in the file;
-  * background measurements (grain, sharpness, compression, frequencies). They help a person judge the result
+  * what decided the score: the trained models (their heatmap, or their score for each crop);
+  * background facts (grain, sharpness, compression, frequencies, what the file says). They help a person judge the result
     but never change the score.
 
 `photo_reference.json` holds the usual range of each measurement in untouched photos. Rebuild it with
@@ -13,7 +12,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 from pathlib import Path
 
 import cv2
@@ -34,15 +32,8 @@ MEASURES = {
 
 # --- what the file says about itself -------------------------------------------------------------------------
 
-SOURCE_TYPES = re.compile(rb"compositeWithTrainedAlgorithmicMedia|trainedAlgorithmicMedia")
-TOOLS = [("ChatGPT", rb"ChatGPT|gpt-image"), ("OpenAI", rb"OpenAI"), ("Adobe Firefly", rb"Adobe[ _]Firefly"),
-         ("Google AI", rb"Made with Google AI|Google Generative AI|Gemini"), ("Midjourney", rb"Midjourney"),
-         ("Stable Diffusion", rb"Stable Diffusion|stable-diffusion"), ("ComfyUI", rb"ComfyUI")]
-
-
 NO_INFO = {"format": None, "width": 0, "height": 0, "bytes": 0, "camera": None, "software": None, "taken": None,
-           "has_location": False, "jpeg_quality": None, "content_credentials": False, "ai_label": False,
-           "ai_tool": None, "ai_label_kind": None}
+           "has_location": False, "jpeg_quality": None}
 
 
 def _clean(v, limit: int = 80) -> str | None:
@@ -51,19 +42,11 @@ def _clean(v, limit: int = 80) -> str | None:
 
 
 def read_file_info(data: bytes) -> dict:
-    """Facts stored in the file. Labels can be removed or faked, and their signature is not checked here."""
+    """Facts stored in the file. They can be removed or faked, so they never change a result."""
     im = Image.open(io.BytesIO(data))
     exif = im.getexif()
     sub = exif.get_ifd(0x8769)
     text = {str(k): v for k, v in im.info.items() if isinstance(v, str)}
-    found = {m.decode() for m in SOURCE_TYPES.findall(data)}
-    prompt_text = "parameters" in text and "Steps:" in text["parameters"]
-    comfy = "workflow" in text and "prompt" in text and '"class_type"' in text["prompt"]
-    ai = bool(found) or prompt_text or comfy
-    tool = None
-    if ai:
-        tool = "Stable Diffusion" if prompt_text else "ComfyUI" if comfy else \
-            next((name for name, pat in TOOLS if re.search(pat, data)), None)
     camera = " ".join(str(v).strip("\x00 ") for v in (exif.get(271), exif.get(272)) if v)
     quality = None
     if im.format == "JPEG" and getattr(im, "quantization", None):
@@ -75,9 +58,7 @@ def read_file_info(data: bytes) -> dict:
         "format": im.format, "width": im.width, "height": im.height, "bytes": len(data),
         "camera": _clean(camera), "software": _clean(exif.get(305) or text.get("Software") or ""),
         "taken": _clean(sub.get(36867) or ""), "has_location": bool(exif.get_ifd(0x8825)),
-        "jpeg_quality": quality, "content_credentials": b"c2pa" in data and b"jumb" in data,
-        "ai_label": ai, "ai_tool": tool,
-        "ai_label_kind": "partly" if any("composite" in f for f in found) and len(found) == 1 else "made" if ai else None,
+        "jpeg_quality": quality,
     }
 
 
@@ -206,14 +187,6 @@ def _pct(x):
     return "under 1%" if x < .01 else "over 99%" if x > .99 else f"{x * 100:.0f}%"
 
 
-def label_reason(info: dict) -> dict:
-    if info["ai_label"]:
-        by = f" It names {info['ai_tool']}." if info["ai_tool"] else ""
-        what = "part of this picture was made with AI" if info["ai_label_kind"] == "partly" else "AI made or redrew this picture"
-        return {"tone": "bad", "text": f"A label inside the file says {what}.{by} Labels can be faked, but tools rarely add them by mistake."}
-    return {"tone": "neutral", "text": "The file has no AI label. That proves nothing, because sharing or a screenshot removes labels."}
-
-
 def ai_reasons(p, crops, info, evidence) -> list[dict]:
     out = []
     if p is not None:
@@ -224,7 +197,6 @@ def ai_reasons(p, crops, info, evidence) -> list[dict]:
         out.append({"tone": "bad" if n >= 4 else "warn" if n else "ok",
                     "text": f"{n} of the {len(crops)} parts it looked at scored 50% or more."
                             + (" The parts disagree, so be careful with this result." if max(crops) - min(crops) > .5 else "")})
-    out.append(label_reason(info))
     odd = [m["name"].lower() for m in evidence["measures"] if m.get("usual") is False]
     if odd:
         out.append({"tone": "neutral", "text": "Outside the usual range for photos: " + ", ".join(odd) + ". This is background only and did not change the score."})
@@ -237,7 +209,7 @@ WORDS = {"grain": ("more grain", "less grain"), "sharpness": ("more sharp detail
          "compression": ("a stronger compression error", "a weaker compression error")}
 
 
-def edit_reasons(r, comparison, info) -> list[dict]:
+def edit_reasons(r, comparison) -> list[dict]:
     p = r["edited_probability"]
     out = [{"tone": "bad" if r["edited"] else "ok",
             "text": f"The edit model puts the chance that part of this picture was changed at {_pct(p)}."}]
@@ -256,7 +228,6 @@ def edit_reasons(r, comparison, info) -> list[dict]:
                 diffs.append(f"{WORDS[k][ratio < 1]} ({max(ratio, 1 / ratio):.1f}x)")
         if diffs:
             out.append({"tone": "neutral", "text": f"Area {i + 1} has {', '.join(diffs)} than the part around it. Different content can also cause this."})
-    out.append(label_reason(info))
     if not r["edited"]:
         out.append({"tone": "neutral", "text": "Edits made with ChatGPT are often missed, because it redraws the whole picture."})
     return out
