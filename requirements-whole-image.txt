@@ -1,0 +1,4 @@
+# Only needed to retrain or re-test the whole-image AI check (regiondet/whole_image).
+datasets>=3.0
+huggingface_hub>=0.23
+matplotlib

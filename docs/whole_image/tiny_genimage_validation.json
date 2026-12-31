@@ -1,0 +1,82 @@
+{
+  "checkpoint": "checkpoints/probe",
+  "method": "linear probe on frozen CLIP features",
+  "backbone": "openai/clip-vit-large-patch14",
+  "threshold": 0.5,
+  "unseen_generators": [
+    "BigGAN",
+    "Midjourney"
+  ],
+  "overall": {
+    "n": 840,
+    "accuracy": 0.8119047619047619,
+    "real_accuracy": 0.8952380952380953,
+    "fake_accuracy": 0.7285714285714285,
+    "balanced_accuracy": 0.8119047619047619,
+    "roc_auc": 0.9023015873015874,
+    "average_precision": 0.9052870304217377
+  },
+  "per_generator": {
+    "ADM": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.5166666666666667
+    },
+    "BigGAN": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.8166666666666667
+    },
+    "GLIDE": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.8833333333333333
+    },
+    "Midjourney": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.6
+    },
+    "Real": {
+      "n": 420,
+      "label": "real",
+      "accuracy": 0.8952380952380953
+    },
+    "SD15": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.7166666666666667
+    },
+    "VQDM": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.7666666666666667
+    },
+    "Wukong": {
+      "n": 60,
+      "label": "fake",
+      "accuracy": 0.8
+    }
+  },
+  "seen_vs_unseen": {
+    "seen_generators": {
+      "n": 720,
+      "accuracy": 0.8291666666666667,
+      "real_accuracy": 0.8952380952380953,
+      "fake_accuracy": 0.7366666666666667,
+      "balanced_accuracy": 0.815952380952381,
+      "roc_auc": 0.9081111111111111,
+      "average_precision": 0.8841016845197712
+    },
+    "unseen_generators": {
+      "n": 540,
+      "accuracy": 0.8537037037037037,
+      "real_accuracy": 0.8952380952380953,
+      "fake_accuracy": 0.7083333333333334,
+      "balanced_accuracy": 0.8017857142857143,
+      "roc_auc": 0.8877777777777779,
+      "average_precision": 0.7413421411440856
+    }
+  },
+  "robustness": {}
+}

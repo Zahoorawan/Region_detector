@@ -101,8 +101,9 @@ def main():
             print("Report:", resolve(cfg["paths"]["results"]) / "eval_test.md")
         elif step == "app":
             banner(i, len(steps), "start the demo at http://127.0.0.1:7860")
-            from regiondet.app.gradio_app import main as app_main
-            app_main(["--checkpoint", str(resolve(cfg["paths"]["checkpoints"]) / "best.pt")])
+            from regiondet.app.web import main as app_main
+            from regiondet.utils.config import default_checkpoint
+            app_main(["--checkpoint", str(default_checkpoint(cfg["paths"]["checkpoints"]))])
         else:
             raise SystemExit(f"unknown step {step}; choose from {ALL_STEPS + ['app']}")
         print(f"[{step}] done in {time.time() - t0:.0f}s", flush=True)

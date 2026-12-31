@@ -1,12 +1,43 @@
-# Region detector: find which part of a photo was edited
+# Region Detector: is this photo real, edited or AI-made?
 
-Give it a photo and it answers two questions: **was any part of it edited** (one score for the
-whole photo) and **where** (a heatmap/mask at the photo's own size). It is trained on everyday
-photos and on **mock ID cards**, so it can flag a changed name, ID number, date or face.
+Give it a photo and it runs two checks:
 
-Status (Dec 29, 2026): code complete and tested end to end on a tiny offline sample. **No model
-has been trained yet, so there are no accuracy numbers.** Train on your GPU with the steps below;
-the results go to `results/eval_test.md`.
+1. **Whole picture**: was it made by an AI image generator?
+2. **Edited area**: was one part changed, and where? Shown as a heatmap with numbered boxes.
+
+The first check is my [AI Image Detector v2](https://github.com/Zahoorawan/AI-image-detector-new), which also
+lives on as its own project. Its code is in `regiondet/whole_image/` here. The second is this repo's own
+model, trained on everyday photos and on **mock ID cards**, so it can flag a changed name, ID number,
+date or face.
+
+```bat
+.venv\Scripts\python -m regiondet.app.web
+```
+
+Then open http://127.0.0.1:7860. The first start downloads CLIP (about 1.7 GB). The trained region model is
+not in this repo, because `checkpoints/` is git-ignored: train it with the steps below, or copy your own file to
+`checkpoints/best.pt`.
+
+## Results (Dec 31, 2026)
+
+| Check | Test images | Caught | False alarms |
+|---|---:|---:|---:|
+| Edited area, photos | 604 | 87% | 3% |
+| Edited area, newer mock ID cards | 832 | 66% | 9% |
+| Edited area, older mock ID cards | 400 | 44% | 11% |
+| Whole picture, OpenFake test (generators it never saw) | 1,715 | 82.8% | 16.9% |
+
+On 250 untouched photos from this repo's own test split, the whole-picture check gave 9.6% a score of 50% or
+more ("possibly AI") and 4.4% a score of 70% or more ("likely AI").
+
+**Known limits**
+
+* **Photos edited with ChatGPT are mostly missed.** ChatGPT redraws the whole picture, so no single area
+  stands out. In a small test of 3 edits the heatmap found none and the whole-picture check caught 1. The
+  region model was trained with OpenCV fills, not modern AI edits; that is the next thing to train.
+* The whole-picture check is **skipped for ID cards**: it called 13 of 14 untouched mock cards AI-made.
+* "Nothing found" is not proof that a photo is real.
+* The region model has not been re-tested on JPEG-compressed or resized images.
 
 ## Quick start on Windows (folder `Z:\region detector`)
 
@@ -83,10 +114,12 @@ photo ──┬─► DINOv2 backbone (what is in the picture) ─────�
 | `regiondet/train/` | Losses (BCE + Dice + image score), training loop with mixed precision | `python -m regiondet.train.train` |
 | `regiondet/eval/` | Pixel F1/IoU, image AUC/accuracy, false alarms, robustness tests, report | `python -m regiondet.eval.evaluate` |
 | `regiondet/infer/` | Predict one photo, draw the heatmap | `python -m regiondet.infer.predict photo.jpg` |
-| `regiondet/api/` | FastAPI server, photos processed in memory only | `uvicorn regiondet.api.server:app` |
-| `regiondet/app/` | Gradio demo | `python -m regiondet.app.gradio_app` |
+| `regiondet/whole_image/` | AI Image Detector v2: CLIP features + real/AI head, with its training and test code (`requirements-whole-image.txt`). Its result tables are in `docs/whole_image/` | `python -m regiondet.whole_image.predict --checkpoint regiondet/whole_image/weights photo.jpg` |
+| `regiondet/infer/combined.py` | Runs both checks and sums them up in one verdict | |
+| `regiondet/api/` | FastAPI server: both checks and the web page, photos processed in memory only | `uvicorn regiondet.api.server:app` |
+| `regiondet/app/` | Web interface (`static/index.html`); the older region-only Gradio demo is still there | `python -m regiondet.app.web` |
 | `configs/` | `default.yaml` (full), `quick.yaml`, `smoke.yaml`, `lowmem.yaml` (small GPUs) | `--set key=value` overrides any value |
-| `tests/` | 24 tests, offline, CPU | `python -m pytest -q tests` |
+| `tests/` | Offline tests, CPU | `python -m pytest -q tests` |
 | `docs/PIPELINE_NOTES.md` | Every pipeline step and why | |
 
 ## Datasets made
@@ -126,6 +159,8 @@ attribution. About half of all images stay clean, so the model learns what "no e
 |---|---|---|
 | Our code in this repo | yours | |
 | DINOv2 (`facebook/dinov2-base`) | Apache 2.0 | fine to use in a product |
+| Whole-image weights (`regiondet/whole_image/weights`) | trained on OpenFake (CC BY-NC 4.0) and Tiny-GenImage (CC BY-NC-SA 4.0) | **non-commercial**: for a product, retrain on cleared data or turn it off with `--no-whole-image` / `REGIONDET_WHOLE_IMAGE=0` |
+| Example photos (`regiondet/app/static/examples`) | CC BY 2.0 | credits are in `CREDITS.md` there |
 | Unsplash Lite photos | Unsplash Lite terms | commercial use allowed, **no redistributing the images**: never upload `data/` (it is in `.gitignore`) |
 | Open Images photos | CC BY 2.0 (only those rows are kept) | keep the attribution in the manifest; no per-image warranty from the maintainers |
 | SDXL Inpainting 0.1 (default AI backend) | CreativeML Open RAIL++-M | model card says **research purposes only** |
@@ -151,7 +186,7 @@ have a lawyer check the final list. `ai_inpaint.commercial_use_cleared` stays `f
 
 ## What is not done yet
 
-* No trained model or results yet: training needs your GPU.
+* Training on edits made by modern AI tools (see Known limits).
 * Regions to edit are random shapes; picking objects/faces/text with SAM 2 (Apache 2.0) is the next upgrade.
 * A commercially licensed AI editor, a real-world test set from pilot customers, and per-customer
   threshold calibration, as in the plan.

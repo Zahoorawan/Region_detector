@@ -76,6 +76,13 @@ Written while building, so the full method is on record (Dec 29, 2026).
 19. **Serving** (`api/`, `app/`). The API reads the upload in memory and never saves it, because
     ID photos are sensitive.
 
+20. **Whole-image AI check added** (Dec 31, `whole_image/`, `infer/combined.py`). Step 1 kept the
+    non-commercial datasets out of this project; that still holds for the region model, but the v2 weights were
+    trained on them, so the two are separate and the v2 check can be switched off. The scores are not
+    averaged, because they answer different questions. "Possibly" starts at 50% and "likely" at 70%: on 250
+    untouched test photos those lines gave 9.6% and 4.4% false alarms. It runs on the CPU by default, about
+    3 seconds a photo, so a 4 GB GPU keeps room for the region model.
+
 ## Checks run here (CPU, Dec 29, 2026)
 
 * 24 tests pass: every edit changes pixels only inside its mask; card fraud masks cover every

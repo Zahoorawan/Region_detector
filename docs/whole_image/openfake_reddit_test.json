@@ -1,0 +1,42 @@
+{
+  "checkpoint": "checkpoints/probe",
+  "method": "linear probe on frozen CLIP features",
+  "backbone": "openai/clip-vit-large-patch14",
+  "threshold": 0.5,
+  "unseen_generators": [
+    "reddit"
+  ],
+  "overall": {
+    "n": 800,
+    "accuracy": 0.825,
+    "real_accuracy": 0.7625,
+    "fake_accuracy": 0.8875,
+    "balanced_accuracy": 0.825,
+    "roc_auc": 0.916203125,
+    "average_precision": 0.9177330694423304
+  },
+  "per_generator": {
+    "reddit (fake)": {
+      "n": 400,
+      "label": "fake",
+      "accuracy": 0.8875
+    },
+    "reddit (real)": {
+      "n": 400,
+      "label": "real",
+      "accuracy": 0.7625
+    }
+  },
+  "seen_vs_unseen": {
+    "unseen_generators": {
+      "n": 800,
+      "accuracy": 0.825,
+      "real_accuracy": 0.7625,
+      "fake_accuracy": 0.8875,
+      "balanced_accuracy": 0.825,
+      "roc_auc": 0.916203125,
+      "average_precision": 0.9177330694423304
+    }
+  },
+  "robustness": {}
+}

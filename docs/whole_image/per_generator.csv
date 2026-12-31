@@ -1,0 +1,33 @@
+Test set,Source,Type,Images,Correct,Mean AI score
+OpenFake test,aurora-20-1-25,"fake, unseen",37,0.8648648648648649,0.7799649834632874
+OpenFake test,docci,real,305,0.6950819672131148,0.3766233026981354
+OpenFake test,ernie-image,"fake, unseen",30,0.8333333333333334,0.8123629689216614
+OpenFake test,ernie-image-turbo,"fake, unseen",40,0.95,0.9072575569152832
+OpenFake test,flux.2-klein-9b,"fake, unseen",40,0.65,0.6440554857254028
+OpenFake test,frames-23-1-25,"fake, unseen",21,0.6666666666666666,0.6023129224777222
+OpenFake test,gpt-image-1.5,"fake, unseen",40,0.875,0.8790008425712585
+OpenFake test,gpt-image-2,"fake, unseen",40,0.925,0.8196569681167603
+OpenFake test,halfmoon-4-4-25,"fake, unseen",15,0.6666666666666666,0.620590329170227
+OpenFake test,ideogram-2.0,"fake, unseen",29,0.6551724137931034,0.6089762449264526
+OpenFake test,illustrious,"fake, unseen",40,1.0,0.982101559638977
+OpenFake test,imagenet,real,695,0.8906474820143885,0.2152075618505478
+OpenFake test,lumina-17-2-25,"fake, unseen",40,0.95,0.8323565721511841
+OpenFake test,midjourney-7,"fake, unseen",40,0.6,0.5868326425552368
+OpenFake test,nano-banana-pro,"fake, unseen",34,0.9705882352941176,0.952982485294342
+OpenFake test,recraft-v2,"fake, unseen",29,0.7586206896551724,0.6698482632637024
+OpenFake test,recraft-v3,"fake, unseen",40,0.4,0.4293660521507263
+OpenFake test,seedream-v5.0,"fake, unseen",40,0.975,0.944881796836853
+OpenFake test,sora-2,"fake, unseen",40,0.875,0.8184950947761536
+OpenFake test,veo-3,"fake, unseen",40,0.975,0.944775402545929
+OpenFake test,wan-video-2.5,"fake, unseen",40,0.95,0.9326898455619812
+OpenFake test,z-image-turbo,"fake, unseen",40,0.8,0.7281494140625
+Tiny-GenImage validation,ADM,"fake, seen",60,0.5166666666666667,0.5562194585800171
+Tiny-GenImage validation,BigGAN,"fake, unseen",60,0.8166666666666667,0.7216986417770386
+Tiny-GenImage validation,GLIDE,"fake, seen",60,0.8833333333333333,0.8015047311782837
+Tiny-GenImage validation,Midjourney,"fake, unseen",60,0.6,0.5679641366004944
+Tiny-GenImage validation,Real,real,420,0.8952380952380953,0.19305530190467834
+Tiny-GenImage validation,SD15,"fake, seen",60,0.7166666666666667,0.67488032579422
+Tiny-GenImage validation,VQDM,"fake, seen",60,0.7666666666666667,0.7065305113792419
+Tiny-GenImage validation,Wukong,"fake, seen",60,0.8,0.6930767297744751
+OpenFake Reddit,reddit (real),real,400,0.7625,0.3166491687297821
+OpenFake Reddit,reddit,"fake, unseen",400,0.8875,0.8364004492759705
