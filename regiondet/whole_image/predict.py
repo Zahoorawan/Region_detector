@@ -28,8 +28,13 @@ class Predictor:
     @torch.no_grad()
     def prob_ai(self, img: Image.Image) -> float:
         """Probability that the image is AI-generated, averaged over five crops."""
+        return sum(self.crop_probs(img)) / 5
+
+    @torch.no_grad()
+    def crop_probs(self, img: Image.Image) -> list[float]:
+        """One score per crop: top left, top right, bottom left, bottom right, centre."""
         x = multi_crop_tensors(img).to(self.device)
-        return float(torch.sigmoid(self.model(x)).mean())
+        return torch.sigmoid(self.model(x)).flatten().tolist()
 
     def label(self, p: float) -> str:
         return "AI-generated" if p >= self.threshold else "Real"

@@ -18,6 +18,17 @@ Then open http://127.0.0.1:7860. The first start downloads CLIP (about 1.7 GB). 
 not in this repo, because `checkpoints/` is git-ignored: train it with the steps below, or copy your own file to
 `checkpoints/best.pt`.
 
+The page has two uploads, one per question:
+
+* **Is it made by AI?** The whole-picture score, the score of each of the five parts it looked at, and any AI
+  label stored in the file (such as the one ChatGPT adds).
+* **Was part of it edited?** The heatmap with numbered boxes, and each flagged area compared with what is around it.
+
+Both explain the answer in plain language and add graphs: a frequency curve and basic measurements next to 300
+untouched photos, grain and compression maps, the facts in the file, and the score again after compressing,
+shrinking or blurring the photo. Panels marked "Background" never change the score. "Download report" saves it all
+as one web page. The code is in `regiondet/infer/evidence.py`.
+
 ## Results (Dec 31, 2026)
 
 | Check | Test images | Caught | False alarms |
@@ -35,6 +46,8 @@ more ("possibly AI") and 4.4% a score of 70% or more ("likely AI").
 * **Photos edited with ChatGPT are mostly missed.** ChatGPT redraws the whole picture, so no single area
   stands out. In a small test of 3 edits the heatmap found none and the whole-picture check caught 1. The
   region model was trained with OpenCV fills, not modern AI edits; that is the next thing to train.
+* **AI labels are easy to lose.** All 3 ChatGPT files in that test had a label and the app reads it, but a
+  screenshot or a chat app removes it, and it can be faked: the signature is not checked.
 * The whole-picture check is **skipped for ID cards**: it called 13 of 14 untouched mock cards AI-made.
 * "Nothing found" is not proof that a photo is real.
 * The region model has not been re-tested on JPEG-compressed or resized images.

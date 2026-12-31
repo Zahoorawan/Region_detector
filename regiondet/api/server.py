@@ -2,9 +2,10 @@
 
   GET  /                the web interface (app/static/index.html)
   GET  /health          -> {"status": "ok", "model_loaded": true}
-  POST /predict         form field `file` (an image), optional `kind` = photo | idcard -> both checks: the edited
-                        score, area and boxes, the whole-image AI score, one verdict, and base64 PNGs of the
-                        heatmap overlay, the see-through heat layer and the mask
+  POST /predict         form field `file` (an image), optional `kind` = photo | idcard and `check` = both | ai |
+                        edit -> the verdict, the scores of the checks that ran, base64 PNGs of the heatmap, and
+                        `evidence`: reasons, file facts, measurements and graph data (infer/evidence.py)
+  POST /stress          same fields, `check` = ai | edit -> the score again after compressing, shrinking, blurring
 
 Privacy: the photo is processed in memory and never written to disk or logged.
 Run: uvicorn regiondet.api.server:app --host 127.0.0.1 --port 8000
@@ -27,11 +28,12 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 
+from ..infer import evidence as ev
 from ..infer.combined import CombinedDetector, WholeImageCheck
 from ..infer.predict import Predictor, overlay
 from ..utils.config import default_checkpoint
 
-app = FastAPI(title="regiondet", version="0.2.0")
+app = FastAPI(title="regiondet", version="0.3.0")
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 _predictor: CombinedDetector | None = None
@@ -86,8 +88,7 @@ def home():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
-@app.post("/predict")
-async def predict(file: UploadFile = File(...), kind: Literal["photo", "idcard"] = Form("photo")):
+async def _read(file: UploadFile) -> tuple[np.ndarray, dict]:
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "image larger than 15 MB")
@@ -95,29 +96,71 @@ async def predict(file: UploadFile = File(...), kind: Literal["photo", "idcard"]
         rgb = np.array(ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB"))
     except Exception:
         raise HTTPException(400, "not a readable image")
-    finally:
-        del data
-    return await run_in_threadpool(_answer, rgb, kind)
+    try:
+        info = ev.read_file_info(data)
+    except Exception:  # damaged metadata must not stop the check
+        info = {**ev.NO_INFO, "width": rgb.shape[1], "height": rgb.shape[0], "bytes": len(data)}
+    return rgb, info
 
 
-def _answer(rgb: np.ndarray, kind: str) -> dict:
-    r = get_predictor()(rgb, kind)
+@app.post("/predict")
+async def predict(file: UploadFile = File(...), kind: Literal["photo", "idcard"] = Form("photo"),
+                  check: Literal["both", "ai", "edit"] = Form("both")):
+    rgb, info = await _read(file)
+    return await run_in_threadpool(_answer, rgb, kind, check, info)
+
+
+@app.post("/stress")
+async def stress(file: UploadFile = File(...), kind: Literal["photo", "idcard"] = Form("photo"),
+                 check: Literal["ai", "edit"] = Form(...)):
+    rgb, _ = await _read(file)
+
+    def run():
+        out = []
+        for key, (name, change) in ev.STRESS.items():
+            r = get_predictor()(change(rgb), kind, check)
+            p = r["ai_probability"] if check == "ai" else r["edited_probability"]
+            out.append({"key": key, "name": name, "score": None if p is None else round(p, 4)})
+        return {"check": check, "results": out}
+    return await run_in_threadpool(run)
+
+
+def _answer(rgb: np.ndarray, kind: str, check: str, info: dict) -> dict:
+    r = get_predictor()(rgb, kind, check, info["ai_label"])
     p = r["ai_probability"]
-    return {
+    out = {
+        "check": check,
         "verdict": r["verdict"],
         "headline": r["headline"],
         "explanation": r["explanation"],
-        "edited_probability": round(r["edited_probability"], 4),
-        "edited": bool(r["edited"]),
-        "edited_area_fraction": round(r["edited_area_fraction"], 4),
-        "regions": [{k: round(v, 4) for k, v in b.items()} for b in r["regions"]],
         "ai_probability": None if p is None else round(p, 4),
         "ai_generated": r["ai_generated"],
         "ai_status": r["ai_status"],
         "width": rgb.shape[1],
         "height": rgb.shape[0],
-        "heatmap_png_base64": _png_b64(overlay(rgb, r["heatmap"])),
-        "heat_layer_png_base64": _png_b64(heat_layer(r["heatmap"])),
-        "mask_png_base64": _png_b64(r["mask"] * 255),
         "model": "regiondet hybrid v0.1 + AI Image Detector v2",
     }
+    evidence = {"file": info, "reasons": []}
+    if check != "edit":
+        pic = ev.picture_evidence(rgb)
+        pic["spectrum_png_base64"] = _png_b64(pic.pop("spectrum"))
+        crops = r["ai_crops"]
+        evidence.update(pic, crops=crops and [round(c, 4) for c in crops])
+        evidence["reasons"] += ev.ai_reasons(p, crops, info, pic)
+    if check != "ai":
+        areas = ev.compare_areas(rgb, r["mask"], r["regions"])
+        reasons = ev.edit_reasons(r, areas, info)
+        evidence["reasons"] += [x for x in reasons if x not in evidence["reasons"]]
+        evidence.update(areas=areas, grain_png_base64=_png_b64(ev.map_picture(rgb, "grain")),
+                        compression_png_base64=_png_b64(ev.map_picture(rgb, "compression")))
+        out.update({
+            "edited_probability": round(r["edited_probability"], 4),
+            "edited": bool(r["edited"]),
+            "edited_area_fraction": round(r["edited_area_fraction"], 4),
+            "regions": [{k: round(v, 4) for k, v in b.items()} for b in r["regions"]],
+            "heatmap_png_base64": _png_b64(overlay(rgb, r["heatmap"])),
+            "heat_layer_png_base64": _png_b64(heat_layer(r["heatmap"])),
+            "mask_png_base64": _png_b64(r["mask"] * 255),
+        })
+    out["evidence"] = evidence
+    return out
